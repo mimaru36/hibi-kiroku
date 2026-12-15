@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="referrer" content="origin" />
   <title>日々のきろく - 雑多記録＆ウィッシュリスト＆マップ</title>
   <!-- PWA / ホーム画面追加用メタタグ（外部画像なしで動作する自己完結型アイコン） -->
   <link rel="manifest" href="./manifest.json" />
@@ -841,6 +842,13 @@
             <button id="btn-export-real-png" type="button"
               class="px-3 py-1.5 rounded-full bg-cream text-ink text-[11px] font-bold border border-[#EFECE2] whitespace-nowrap shrink-0 active:scale-95 transition">
               PNGアイコン保存
+            </button>
+          </div>
+          <div class="pt-2.5 border-t border-[#F3F0E6] flex items-center justify-between gap-2">
+            <span class="text-[11px] text-muted">地図や表示が古いままの時はリセット</span>
+            <button id="btn-force-reload-app" type="button"
+              class="px-3 py-1.5 rounded-full bg-brand/10 text-brand text-[11px] font-bold whitespace-nowrap shrink-0 active:scale-95 transition">
+              最新データに更新
             </button>
           </div>
         </div>
@@ -3163,14 +3171,45 @@
     })();
   </script>
   <script>
-    // 1. Service Worker 登録
+    // 1. Service Worker 登録＆自動アップデート検出
     let swReadyState = '未対応';
     if ('serviceWorker' in navigator) {
       swReadyState = '登録中';
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js')
-          .then(() => { swReadyState = 'OK'; })
+          .then((reg) => {
+            swReadyState = 'OK';
+            reg.update().catch(() => {});
+          })
           .catch(() => { swReadyState = 'sw.jsエラー'; });
+      });
+
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (refreshing) return;
+        refreshing = true;
+        window.location.reload();
+      });
+    }
+
+    // 強制キャッシュクリア＆最新化ボタン
+    const forceReloadBtn = document.getElementById('btn-force-reload-app');
+    if (forceReloadBtn) {
+      forceReloadBtn.addEventListener('click', async () => {
+        forceReloadBtn.textContent = '更新中...';
+        try {
+          if ('caches' in window) {
+            const keys = await caches.keys();
+            await Promise.all(keys.map((k) => caches.delete(k)));
+          }
+          if ('serviceWorker' in navigator) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map((r) => r.unregister()));
+          }
+        } catch {
+          // ignore
+        }
+        window.location.reload();
       });
     }
 
