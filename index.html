@@ -1,0 +1,3482 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>日々のきろく - 雑多記録＆ウィッシュリスト＆マップ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Leaflet CSS (APIキー不要) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: '#6C82EA',
+            cream: '#FAF7EC',
+            ink: '#2D3142',
+            muted: '#7E8499',
+            coral: '#FF738F',
+            apricot: '#F2995E',
+            honey: '#F5B841',
+            teal: '#477B72',
+          },
+          fontFamily: {
+            sans: ['"Noto Sans JP"', '"Inter"', 'sans-serif'],
+          },
+          boxShadow: {
+            card: '0 6px 20px rgba(45, 49, 66, 0.05)',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      overflow: hidden;
+      background-color: #ECEFF8;
+      color: #2D3142;
+      font-family: 'Noto Sans JP', 'Inter', sans-serif;
+    }
+
+    /* PC中央配置 / スマホフルスクリーン */
+    .app-viewport {
+      width: 100%;
+      height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .app-shell {
+      position: relative;
+      width: 100%;
+      max-width: 430px;
+      height: min(860px, 94dvh);
+      background-color: #FAF7EC;
+      border-radius: 32px;
+      box-shadow: 0 24px 60px rgba(45, 49, 66, 0.14);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (max-width: 520px) {
+      .app-viewport {
+        padding: 0;
+      }
+      .app-shell {
+        max-width: 100%;
+        width: 100%;
+        height: 100dvh;
+        border-radius: 0;
+        box-shadow: none;
+      }
+    }
+
+    /* ==================== ヘッダー（高さ120px固定・斜めカット＆タグ連動装飾） ==================== */
+    .app-header {
+      flex-shrink: 0;
+      height: 120px;
+      position: relative;
+      z-index: 30;
+      overflow: visible;
+      user-select: none;
+    }
+
+    .header-bg-wrap {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .header-slant-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #header-slant-path {
+      transition: fill 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* 固定正方形の装飾（画面幅に関わらずゆがまない） */
+    .header-deco-lg {
+      position: absolute;
+      width: 108px;
+      height: 108px;
+      top: -18px;
+      right: 16px;
+      pointer-events: none;
+      transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .header-deco-sm {
+      position: absolute;
+      width: 56px;
+      height: 56px;
+      bottom: 8px;
+      left: 24px;
+      pointer-events: none;
+      transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .app-header.is-slant-left .header-deco-lg {
+      transform: translateX(-196px) translateY(8px);
+    }
+
+    .app-header.is-slant-left .header-deco-sm {
+      transform: translateX(206px) translateY(-10px);
+    }
+
+    .header-deco-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: visible;
+      transform-origin: center center;
+      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+    }
+
+    .header-deco-svg.is-morphing {
+      opacity: 0;
+      transform: scale(0.74) rotate(-14deg);
+    }
+
+    .header-content {
+      position: relative;
+      z-index: 2;
+      height: 100%;
+      padding: 24px 78px 24px 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .header-back-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background-color: rgba(255, 255, 255, 0.22);
+      color: #FFFFFF;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.16s ease, background-color 0.2s ease;
+    }
+
+    .header-back-btn:active {
+      transform: scale(0.9);
+      background-color: rgba(255, 255, 255, 0.32);
+    }
+
+    .header-count-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background-color: rgba(255, 255, 255, 0.22);
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* 境界線上の丸い検索トグルボタン */
+    .search-toggle-btn {
+      position: absolute;
+      right: 20px;
+      bottom: -4px;
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background-color: #2D3142;
+      color: #FFFFFF;
+      border: 3px solid #FAF7EC;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 8px 18px rgba(45, 49, 66, 0.18);
+      transition: transform 0.2s ease, opacity 0.2s ease;
+      z-index: 35;
+    }
+
+    .search-toggle-btn:active {
+      transform: scale(0.92);
+    }
+
+    .search-toggle-btn.is-hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.8);
+    }
+
+    /* ==================== メインエリア（内部スクロール） ==================== */
+    .app-main {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      position: relative;
+      z-index: 10;
+      margin-top: -14px;
+      padding: 26px 20px 116px;
+      background: #FAF7EC;
+      transition: background 0.34s ease;
+    }
+
+    .app-main.is-inside-shape {
+      background: linear-gradient(180deg, var(--peek-tint, #FAF7EC) 0%, #FAF7EC 42%, #FAF7EC 100%);
+    }
+
+    /* マップタブ時はメイン領域を全画面固定フィット */
+    .app-main.is-map-mode {
+      overflow: hidden;
+      padding: 0;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* ==================== マップビュー ==================== */
+    .map-section {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    #main-map {
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      background-color: #EFECE2;
+    }
+
+    .leaflet-control-attribution {
+      font-size: 9px !important;
+      background: rgba(255, 255, 255, 0.72) !important;
+      padding: 1px 5px !important;
+      border-radius: 6px 0 0 0;
+      margin-bottom: 72px !important;
+    }
+
+    .map-overlay-top {
+      position: absolute;
+      top: 22px;
+      left: 14px;
+      right: 14px;
+      z-index: 410;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .map-filter-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      pointer-events: auto;
+      padding-bottom: 2px;
+    }
+
+    .map-controls-right {
+      position: absolute;
+      top: 108px;
+      right: 14px;
+      z-index: 410;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .map-ctrl-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background-color: #FFFFFF;
+      color: #2D3142;
+      border: 1px solid #EFECE2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 16px rgba(45, 49, 66, 0.12);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    .map-ctrl-btn:active {
+      transform: scale(0.92);
+    }
+
+    /* マップ下部プレビューカード */
+    .map-preview-card {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 88px;
+      z-index: 420;
+      background-color: #FFFFFF;
+      border-radius: 24px;
+      padding: 14px;
+      box-shadow: 0 14px 36px rgba(45, 49, 66, 0.18);
+      transform: translateY(140%);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+    }
+
+    .map-preview-card.is-open {
+      transform: translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* カスタムSVGマーカー */
+    .custom-svg-marker {
+      background: transparent !important;
+      border: none !important;
+    }
+
+    .marker-pin-wrap {
+      width: 34px;
+      height: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      filter: drop-shadow(0 4px 8px rgba(45, 49, 66, 0.24));
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .marker-pin-wrap.is-selected {
+      transform: scale(1.18) translateY(-3px);
+    }
+
+    /* ==================== 右下FABボタン ==================== */
+    .fab-btn {
+      position: absolute;
+      right: 20px;
+      bottom: 96px;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background-color: #6C82EA;
+      color: #FFFFFF;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 10px 24px rgba(108, 130, 234, 0.38);
+      cursor: pointer;
+      z-index: 35;
+      transition: transform 0.22s ease, opacity 0.22s ease;
+    }
+
+    .fab-btn:active {
+      transform: scale(0.92);
+    }
+
+    .fab-btn.is-hidden-for-card {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.75) translateY(16px);
+    }
+
+    /* ==================== ボトムナビゲーション（4タブ・最下部固定・U字くぼみ） ==================== */
+    .bottom-nav {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 74px;
+      z-index: 40;
+      pointer-events: none;
+    }
+
+    .nav-notch-svg {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 100%;
+      height: 74px;
+      display: block;
+      filter: drop-shadow(0 -6px 18px rgba(45, 49, 66, 0.06));
+      pointer-events: auto;
+    }
+
+    .nav-items {
+      position: relative;
+      z-index: 2;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      align-items: flex-end;
+      padding-bottom: 9px;
+      pointer-events: auto;
+    }
+
+    .nav-btn {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      height: 100%;
+      background: transparent;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      color: #7E8499;
+      user-select: none;
+    }
+
+    .nav-icon-wrap {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: transparent;
+      color: #7E8499;
+      transform: translateY(4px);
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+                  background-color 0.25s ease,
+                  color 0.25s ease,
+                  box-shadow 0.25s ease;
+    }
+
+    .nav-btn.is-active .nav-icon-wrap {
+      background-color: #6C82EA;
+      color: #FFFFFF;
+      transform: translateY(-20px);
+      box-shadow: 0 8px 20px rgba(108, 130, 234, 0.38);
+    }
+
+    .nav-label {
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      margin-top: 2px;
+      color: #7E8499;
+      transition: color 0.2s ease, transform 0.25s ease;
+    }
+
+    .nav-btn.is-active .nav-label {
+      color: #2D3142;
+      font-weight: 700;
+      transform: translateY(-4px);
+    }
+
+    /* ==================== 育つタグシェイプ（3層アニメーション構造） ==================== */
+    .shapes-canvas {
+      position: relative;
+      width: 100%;
+      min-height: 280px;
+      margin: 4px auto 0;
+    }
+
+    .tag-shape-item {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      user-select: none;
+      transition: left 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+                  top 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+                  width 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+                  height 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+                  opacity 0.26s ease;
+    }
+
+    .shapes-canvas.is-receding .tag-shape-item:not(.is-expanding) {
+      transform: scale(0.88);
+      opacity: 0;
+    }
+
+    .tag-shape-item.is-expanding {
+      opacity: 0;
+      transition: none;
+    }
+
+    .tag-shape-float {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      will-change: transform;
+    }
+
+    .tag-shape-squish {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform-origin: center center;
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+
+    .tag-shape-item:active .tag-shape-squish {
+      transform: scale(1.09, 0.87);
+    }
+
+    .tag-shape-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      filter: drop-shadow(0 8px 18px rgba(45, 49, 66, 0.06));
+    }
+
+    .tag-shape-label {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      pointer-events: none;
+      padding: 0 8px;
+      max-width: 90%;
+    }
+
+    @keyframes floatA {
+      0%, 100% { transform: translate(0px, 0px) rotate(0deg); }
+      33%      { transform: translate(3px, -5px) rotate(1.8deg); }
+      66%      { transform: translate(-3px, 3px) rotate(-1.4deg); }
+    }
+
+    @keyframes floatB {
+      0%, 100% { transform: translate(0px, 0px) rotate(0deg); }
+      35%      { transform: translate(-4px, -4px) rotate(-2deg); }
+      70%      { transform: translate(3px, 4px) rotate(1.5deg); }
+    }
+
+    @keyframes floatC {
+      0%, 100% { transform: translate(0px, 0px) rotate(0deg); }
+      40%      { transform: translate(4px, 3px) rotate(1.9deg); }
+      75%      { transform: translate(-3px, -5px) rotate(-1.7deg); }
+    }
+
+    @keyframes shapeMonyo {
+      0%   { transform: scale(1, 1); }
+      22%  { transform: scale(1.16, 0.82) skewX(-2deg); }
+      48%  { transform: scale(0.88, 1.14) skewX(2deg); }
+      72%  { transform: scale(1.05, 0.95) skewX(-1deg); }
+      100% { transform: scale(1, 1); }
+    }
+
+    .tag-shape-squish.is-monyo {
+      animation: shapeMonyo 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes shapePop {
+      0%   { transform: scale(0.76, 0.76); }
+      36%  { transform: scale(1.15, 0.86) skewX(-1.5deg); }
+      64%  { transform: scale(0.92, 1.1) skewX(1.5deg); }
+      84%  { transform: scale(1.04, 0.96); }
+      100% { transform: scale(1, 1); }
+    }
+
+    .tag-shape-squish.is-growing {
+      animation: shapePop 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* 覗き込みトランジション用ポータル */
+    .shape-portal-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 15;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .shape-portal-el {
+      position: absolute;
+      transform-origin: center center;
+      will-change: transform, opacity;
+      pointer-events: none;
+    }
+
+    @keyframes peekIn {
+      0%   { opacity: 0; transform: scale(0.92); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes peekOut {
+      0%   { opacity: 1; transform: scale(1); }
+      100% { opacity: 0; transform: scale(0.92); }
+    }
+
+    .records-detail-view.is-peeking-in {
+      animation: peekIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .records-detail-view.is-peeking-out {
+      animation: peekOut 0.18s cubic-bezier(0.4, 0, 1, 1) forwards;
+    }
+
+    /* カラー＆シェイプピッカー */
+    .color-dot {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .color-dot.is-selected {
+      transform: scale(1.12);
+      box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px #2D3142;
+    }
+
+    .shape-pick-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: #FAF7EC;
+      border: 1.5px solid transparent;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+    }
+
+    .shape-pick-btn:active {
+      transform: scale(0.9);
+    }
+
+    .shape-pick-btn.is-selected {
+      border-color: #2D3142;
+      background-color: #FFFFFF;
+    }
+
+    /* ボトムシートモーダル */
+    .sheet-backdrop {
+      position: absolute;
+      inset: 0;
+      background-color: rgba(45, 49, 66, 0.38);
+      backdrop-filter: blur(2px);
+      z-index: 500;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+
+    .sheet-backdrop.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .sheet-panel {
+      width: 100%;
+      max-height: 90%;
+      background-color: #FAF7EC;
+      border-radius: 28px 28px 0 0;
+      display: flex;
+      flex-direction: column;
+      transform: translateY(100%);
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow: hidden;
+    }
+
+    .sheet-backdrop.is-open .sheet-panel {
+      transform: translateY(0);
+    }
+
+    /* モーダル内ミニマップ */
+    #picker-map {
+      width: 100%;
+      height: 190px;
+      border-radius: 18px;
+      overflow: hidden;
+      background-color: #EFECE2;
+      border: 1px solid #EFECE2;
+    }
+
+    /* トースト通知 */
+    .toast {
+      position: absolute;
+      left: 50%;
+      bottom: 92px;
+      transform: translateX(-50%) translateY(12px);
+      background-color: #2D3142;
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      padding: 9px 18px;
+      border-radius: 999px;
+      box-shadow: 0 8px 20px rgba(45, 49, 66, 0.22);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 600;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .toast.is-visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-viewport">
+    <div id="app-shell" class="app-shell">
+
+      <!-- ==================== 斜めカットヘッダー（120px固定） ==================== -->
+      <header id="app-header" class="app-header">
+        <div class="header-bg-wrap" aria-hidden="true">
+          <svg class="header-slant-svg" viewBox="0 0 430 120" preserveAspectRatio="none">
+            <path id="header-slant-path"
+              d="M 0 0 L 430 0 L 430 88 Q 430 104 416 104 L 16 118 Q 0 118 0 104 Z"
+              fill="#6C82EA"></path>
+          </svg>
+
+          <!-- 右上：太い半透明アウトライン装飾（固定正方形） -->
+          <div class="header-deco-lg">
+            <svg id="header-deco-lg-svg" class="header-deco-svg" viewBox="-12 -12 144 144">
+              <path id="header-deco-lg-path"
+                d="M 60 8 A 52 52 0 1 0 60 112 A 52 52 0 1 0 60 8 Z"
+                fill="none" stroke="rgba(255, 255, 255, 0.22)" stroke-width="12"
+                stroke-linejoin="round" stroke-linecap="round"></path>
+            </svg>
+          </div>
+
+          <!-- 左下：淡い塗りつぶし装飾（固定正方形） -->
+          <div class="header-deco-sm">
+            <svg id="header-deco-sm-svg" class="header-deco-svg" viewBox="-12 -12 144 144">
+              <path id="header-deco-sm-path"
+                d="M 60 8 A 52 52 0 1 0 60 112 A 52 52 0 1 0 60 8 Z"
+                fill="rgba(255, 255, 255, 0.14)"></path>
+            </svg>
+          </div>
+        </div>
+
+        <div class="header-content">
+          <button id="btn-header-back" type="button" class="header-back-btn hidden" aria-label="もどる">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 12H5"></path>
+              <path d="m12 19-7-7 7-7"></path>
+            </svg>
+          </button>
+          <h1 id="header-title" class="text-[21px] font-bold text-white tracking-tight whitespace-nowrap truncate">日々のきろく</h1>
+          <span id="header-count-pill" class="header-count-pill hidden">0件</span>
+        </div>
+
+        <!-- 境界線上の丸い検索トグルボタン -->
+        <button id="btn-search-toggle" type="button" class="search-toggle-btn" aria-label="検索を開く">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+        </button>
+      </header>
+
+      <!-- 開閉式検索バー -->
+      <div id="search-bar-wrap" class="hidden shrink-0 px-5 pt-3 pb-1 bg-cream z-20">
+        <div class="relative flex items-center">
+          <span class="absolute left-3.5 text-muted pointer-events-none">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-3.5-3.5"></path>
+            </svg>
+          </span>
+          <input id="search-input" type="text" placeholder="タイトル・メモ・タグ・場所で検索"
+            class="w-full pl-10 pr-9 py-2.5 rounded-full bg-white text-[13px] text-ink placeholder:text-muted shadow-card border border-[#EFECE2] focus:outline-none focus:border-brand" />
+          <button id="btn-clear-search" type="button" aria-label="検索をクリア"
+            class="hidden absolute right-2.5 w-6 h-6 rounded-full bg-cream text-muted flex items-center justify-center">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 6 6 18"></path>
+              <path d="m6 6 12 12"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- ==================== メインエリア ==================== -->
+      <main id="app-main" class="app-main no-scrollbar">
+
+        <!-- ビュー1：きろく（育つタグシェイプ ⇔ 中身一覧） -->
+        <section id="view-records">
+          <div id="records-shapes-view">
+            <div class="flex items-center justify-end pb-1">
+              <button id="btn-view-all-records" type="button"
+                class="inline-flex items-center gap-1.5 whitespace-nowrap px-3.5 py-1.5 rounded-full bg-white text-ink text-[12px] font-semibold shadow-card border border-[#EFECE2] active:scale-95 transition">
+                <span>すべてみる</span>
+                <span id="all-records-badge" class="text-[11px] text-muted font-semibold">0</span>
+              </button>
+            </div>
+            <div id="shapes-canvas" class="shapes-canvas"></div>
+          </div>
+
+          <div id="records-detail-view" class="records-detail-view hidden">
+            <div id="records-list" class="space-y-3.5 pt-1"></div>
+
+            <div id="records-empty" class="hidden py-14 text-center">
+              <div class="w-12 h-12 rounded-2xl bg-white shadow-card mx-auto mb-3 flex items-center justify-center text-muted">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 20h9"></path>
+                  <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+                </svg>
+              </div>
+              <p class="text-[13px] text-muted">まだきろくがありません</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ビュー2：ウィッシュリスト -->
+        <section id="view-wishlist" class="hidden">
+          <div class="bg-white rounded-full p-1 shadow-card grid grid-cols-2 gap-1 mb-4">
+            <button id="seg-wish-todo" type="button"
+              class="whitespace-nowrap py-2 rounded-full text-[13px] font-semibold transition bg-brand text-white">
+              これから <span id="wish-todo-count" class="ml-0.5 text-[11px] opacity-90">0</span>
+            </button>
+            <button id="seg-wish-done" type="button"
+              class="whitespace-nowrap py-2 rounded-full text-[13px] font-semibold transition text-muted">
+              かなった <span id="wish-done-count" class="ml-0.5 text-[11px] opacity-90">0</span>
+            </button>
+          </div>
+
+          <div id="wishlist-list" class="space-y-3"></div>
+
+          <div id="wishlist-empty" class="hidden py-14 text-center">
+            <div class="w-12 h-12 rounded-2xl bg-white shadow-card mx-auto mb-3 flex items-center justify-center text-muted">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+              </svg>
+            </div>
+            <p class="text-[13px] text-muted">ウィッシュがありません</p>
+          </div>
+        </section>
+
+        <!-- ビュー3：マップ（Leaflet + CartoDB Voyager） -->
+        <section id="view-map" class="map-section hidden">
+          <div id="main-map"></div>
+
+          <!-- 上部スリムフィルターバー -->
+          <div class="map-overlay-top">
+            <div class="map-filter-row no-scrollbar">
+              <button type="button" data-map-type="all" class="map-type-pill whitespace-nowrap shrink-0 px-3.5 py-1.5 rounded-full text-[12px] font-semibold shadow-card transition bg-ink text-white">
+                すべて
+              </button>
+              <button type="button" data-map-type="record" class="map-type-pill whitespace-nowrap shrink-0 px-3.5 py-1.5 rounded-full text-[12px] font-semibold shadow-card transition bg-white text-ink">
+                きろく
+              </button>
+              <button type="button" data-map-type="wish" class="map-type-pill whitespace-nowrap shrink-0 px-3.5 py-1.5 rounded-full text-[12px] font-semibold shadow-card transition bg-white text-ink">
+                ウィッシュ
+              </button>
+            </div>
+            <div id="map-tag-filters" class="map-filter-row no-scrollbar"></div>
+          </div>
+
+          <!-- 右上コントロールボタン -->
+          <div class="map-controls-right">
+            <button id="btn-map-locate" type="button" class="map-ctrl-btn" aria-label="現在地へ移動">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M12 2v3"></path>
+                <path d="M12 19v3"></path>
+                <path d="M2 12h3"></path>
+                <path d="M19 12h3"></path>
+              </svg>
+            </button>
+            <button id="btn-map-fit" type="button" class="map-ctrl-btn" aria-label="すべてのピンを表示">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M15 3h6v6"></path>
+                <path d="M9 21H3v-6"></path>
+                <path d="M21 3l-7 7"></path>
+                <path d="M3 21l7-7"></path>
+              </svg>
+            </button>
+          </div>
+
+          <!-- ピン選択時プレビューカード -->
+          <div id="map-preview-card" class="map-preview-card" aria-hidden="true">
+            <div class="flex items-start gap-3">
+              <div id="map-preview-thumb" class="shrink-0 w-16 h-16 rounded-2xl overflow-hidden flex items-center justify-center bg-cream"></div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between gap-2">
+                  <span id="map-preview-type" class="whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-bold"></span>
+                  <button id="btn-close-map-preview" type="button" aria-label="閉じる"
+                    class="w-6 h-6 rounded-full bg-cream text-muted flex items-center justify-center shrink-0">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M18 6 6 18"></path>
+                      <path d="m6 6 12 12"></path>
+                    </svg>
+                  </button>
+                </div>
+                <h3 id="map-preview-title" class="text-[14px] font-bold text-ink truncate mt-1"></h3>
+                <p id="map-preview-place" class="text-[11px] text-muted flex items-center gap-1 truncate mt-0.5"></p>
+                <div id="map-preview-tags" class="flex flex-wrap gap-1 mt-1.5"></div>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-[#F3F0E6]">
+              <button id="btn-map-preview-detail" type="button"
+                class="whitespace-nowrap py-2 rounded-full bg-brand text-white text-[12px] font-semibold active:scale-95 transition">
+                詳細をみる
+              </button>
+              <a id="btn-map-preview-gmaps" href="#" target="_blank" rel="noopener noreferrer"
+                class="whitespace-nowrap py-2 rounded-full bg-cream text-ink text-[12px] font-semibold flex items-center justify-center gap-1 active:scale-95 transition">
+                <span>Googleマップ</span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                  <polyline points="15 3 21 3 21 9"></polyline>
+                  <line x1="10" y1="14" x2="21" y2="3"></line>
+                </svg>
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <!-- ビュー4：タグ＆まとめ -->
+        <section id="view-tags" class="hidden space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div class="rounded-[24px] p-4 bg-coral text-white shadow-card">
+              <div class="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center mb-3">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path>
+                </svg>
+              </div>
+              <p class="text-[12px] font-medium opacity-90 whitespace-nowrap">きろく</p>
+              <p id="stat-records" class="text-[24px] font-bold leading-tight mt-0.5">0</p>
+            </div>
+
+            <div class="rounded-[24px] p-4 bg-white text-ink shadow-card">
+              <div class="w-8 h-8 rounded-full bg-brand/12 text-brand flex items-center justify-center mb-3">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                </svg>
+              </div>
+              <p class="text-[12px] font-medium text-muted whitespace-nowrap">これから</p>
+              <p id="stat-wish-todo" class="text-[24px] font-bold leading-tight mt-0.5">0</p>
+            </div>
+
+            <div class="rounded-[24px] p-4 bg-honey text-ink shadow-card">
+              <div class="w-8 h-8 rounded-full bg-white/35 flex items-center justify-center mb-3">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </div>
+              <p class="text-[12px] font-medium opacity-80 whitespace-nowrap">かなった</p>
+              <p id="stat-wish-done" class="text-[24px] font-bold leading-tight mt-0.5">0</p>
+            </div>
+
+            <div class="rounded-[24px] p-4 bg-teal text-white shadow-card">
+              <div class="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center mb-3">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path>
+                  <circle cx="12" cy="10" r="3"></circle>
+                </svg>
+              </div>
+              <p class="text-[12px] font-medium opacity-90 whitespace-nowrap">マップ</p>
+              <p id="stat-map-count" class="text-[24px] font-bold leading-tight mt-0.5">0</p>
+            </div>
+          </div>
+
+          <!-- タグを追加 -->
+          <div class="bg-white rounded-[24px] p-4 shadow-card space-y-3">
+            <h2 class="text-[14px] font-bold text-ink">タグを追加</h2>
+            <div class="flex items-center gap-2">
+              <input id="input-new-tag" type="text" maxlength="16" placeholder="タグ名"
+                class="flex-1 min-w-0 px-4 py-2.5 rounded-full bg-cream text-[13px] text-ink placeholder:text-muted border border-[#EFECE2] focus:outline-none focus:border-brand" />
+              <button id="btn-add-tag" type="button"
+                class="whitespace-nowrap shrink-0 px-5 py-2.5 rounded-full bg-brand text-white text-[13px] font-semibold active:scale-95 transition">
+                追加
+              </button>
+            </div>
+            <div id="new-tag-palette" class="flex items-center justify-between pt-1 px-0.5"></div>
+            <div id="new-tag-shapes" class="flex items-center justify-between pt-0.5 px-0.5"></div>
+          </div>
+
+          <!-- 登録済みタグ -->
+          <div class="bg-white rounded-[24px] p-4 shadow-card">
+            <div class="flex items-center justify-between pb-2 border-b border-[#F3F0E6]">
+              <h2 class="text-[14px] font-bold text-ink">登録済みタグ</h2>
+              <span id="tags-total-badge" class="text-[12px] font-semibold text-muted whitespace-nowrap">0件</span>
+            </div>
+            <div id="tags-manage-list" class="divide-y divide-[#F3F0E6]"></div>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- シェイプ拡大・収縮ポータル -->
+      <div id="shape-portal-layer" class="shape-portal-layer" aria-hidden="true"></div>
+
+      <!-- ==================== 右下「＋」FAB ==================== -->
+      <button id="btn-fab-add" type="button" class="fab-btn" aria-label="新しく追加">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 5v14"></path>
+          <path d="M5 12h14"></path>
+        </svg>
+      </button>
+
+      <!-- ==================== 4タブ・U字ノッチボトムナビ ==================== -->
+      <nav id="bottom-nav" class="bottom-nav" aria-label="メインナビゲーション">
+        <svg id="nav-notch-svg" class="nav-notch-svg" preserveAspectRatio="none" aria-hidden="true">
+          <path id="nav-notch-path" fill="#FFFFFF"></path>
+        </svg>
+        <div class="nav-items">
+          <button type="button" data-tab="records" class="nav-btn is-active">
+            <span class="nav-icon-wrap">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path>
+              </svg>
+            </span>
+            <span class="nav-label">きろく</span>
+          </button>
+
+          <button type="button" data-tab="wishlist" class="nav-btn">
+            <span class="nav-icon-wrap">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+              </svg>
+            </span>
+            <span class="nav-label">ウィッシュ</span>
+          </button>
+
+          <button type="button" data-tab="map" class="nav-btn">
+            <span class="nav-icon-wrap">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path>
+                <circle cx="12" cy="10" r="3"></circle>
+              </svg>
+            </span>
+            <span class="nav-label">マップ</span>
+          </button>
+
+          <button type="button" data-tab="tags" class="nav-btn">
+            <span class="nav-icon-wrap">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"></path>
+                <path d="M7 7h.01"></path>
+              </svg>
+            </span>
+            <span class="nav-label">タグ</span>
+          </button>
+        </div>
+      </nav>
+
+      <!-- ==================== 詳細表示ボトムシート ==================== -->
+      <div id="detail-modal" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="detail-modal-title">
+        <div class="sheet-panel">
+          <div class="shrink-0 px-5 pt-4 pb-3 flex items-center justify-between border-b border-[#EFECE2] bg-white">
+            <button id="btn-close-detail" type="button" class="whitespace-nowrap text-[13px] font-semibold text-muted px-2 py-1">
+              とじる
+            </button>
+            <span id="detail-modal-date" class="text-[12px] font-semibold text-muted whitespace-nowrap"></span>
+            <button id="btn-edit-from-detail" type="button" class="whitespace-nowrap text-[13px] font-bold text-brand px-2 py-1">
+              編集
+            </button>
+          </div>
+
+          <div class="flex-1 overflow-y-auto no-scrollbar p-5 space-y-4">
+            <div id="detail-modal-photo-wrap" class="hidden rounded-[22px] overflow-hidden bg-white shadow-card">
+              <img id="detail-modal-photo" src="" alt="" class="w-full max-h-72 object-cover" />
+            </div>
+
+            <div class="bg-white rounded-[22px] p-4 shadow-card space-y-2.5">
+              <h2 id="detail-modal-title" class="text-[17px] font-bold text-ink break-words leading-snug"></h2>
+              <p id="detail-modal-memo" class="text-[14px] text-ink/80 break-words whitespace-pre-wrap leading-relaxed"></p>
+              <div id="detail-modal-tags" class="flex flex-wrap gap-1.5 pt-1"></div>
+            </div>
+
+            <!-- 登録場所カード -->
+            <div id="detail-modal-place-wrap" class="hidden bg-white rounded-[22px] p-3.5 shadow-card flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-9 h-9 rounded-xl bg-brand/12 text-brand flex items-center justify-center shrink-0">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path>
+                    <circle cx="12" cy="10" r="3"></circle>
+                  </svg>
+                </span>
+                <span id="detail-modal-place-name" class="text-[13px] font-semibold text-ink truncate"></span>
+              </div>
+              <a id="detail-modal-gmaps-link" href="#" target="_blank" rel="noopener noreferrer"
+                class="whitespace-nowrap shrink-0 px-3.5 py-2 rounded-full bg-cream text-ink text-[12px] font-semibold inline-flex items-center gap-1 active:scale-95 transition">
+                <span>Googleマップ</span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                  <polyline points="15 3 21 3 21 9"></polyline>
+                  <line x1="10" y1="14" x2="21" y2="3"></line>
+                </svg>
+              </a>
+            </div>
+
+            <button id="btn-delete-from-detail" type="button"
+              class="w-full py-2.5 rounded-full bg-coral/12 text-coral text-[13px] font-bold active:scale-[0.99] transition whitespace-nowrap">
+              この項目を削除
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== タグ編集モーダル ==================== -->
+      <div id="tag-edit-modal" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="tag-edit-heading">
+        <div class="sheet-panel">
+          <div class="shrink-0 px-5 pt-4 pb-3 flex items-center justify-between border-b border-[#EFECE2] bg-white">
+            <button id="btn-close-tag-edit" type="button" class="whitespace-nowrap text-[13px] font-semibold text-muted px-2 py-1">
+              とじる
+            </button>
+            <h2 id="tag-edit-heading" class="text-[15px] font-bold text-ink whitespace-nowrap">タグを編集</h2>
+            <button id="btn-save-tag-edit" type="button" class="whitespace-nowrap text-[13px] font-bold text-brand px-2 py-1">
+              保存
+            </button>
+          </div>
+          <div class="p-5 space-y-4">
+            <div class="bg-white rounded-[22px] p-4 shadow-card space-y-3">
+              <div class="flex items-center gap-3">
+                <div id="tag-edit-preview" class="w-11 h-11 flex items-center justify-center shrink-0"></div>
+                <p id="tag-edit-name" class="text-[15px] font-bold text-ink truncate"></p>
+              </div>
+              <div>
+                <p class="text-[12px] font-semibold text-muted mb-2">カラー</p>
+                <div id="tag-edit-palette" class="flex items-center justify-between"></div>
+              </div>
+              <div>
+                <p class="text-[12px] font-semibold text-muted mb-2">シェイプ</p>
+                <div id="tag-edit-shapes" class="flex items-center justify-between"></div>
+              </div>
+            </div>
+            <button id="btn-delete-tag-modal" type="button"
+              class="w-full py-2.5 rounded-full bg-coral/12 text-coral text-[13px] font-bold active:scale-[0.99] transition whitespace-nowrap">
+              このタグを削除
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== 追加・編集ボトムシート（場所登録付き） ==================== -->
+      <div id="entry-modal" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-heading">
+        <div class="sheet-panel">
+          <div class="shrink-0 px-5 pt-4 pb-3 flex items-center justify-between border-b border-[#EFECE2] bg-white">
+            <button id="btn-close-modal" type="button" class="whitespace-nowrap text-[13px] font-semibold text-muted px-2 py-1">
+              キャンセル
+            </button>
+            <h2 id="modal-heading" class="text-[15px] font-bold text-ink whitespace-nowrap">新しく追加</h2>
+            <button id="btn-save-entry" type="button" class="whitespace-nowrap text-[13px] font-bold text-brand px-2 py-1">
+              保存
+            </button>
+          </div>
+
+          <div class="flex-1 overflow-y-auto no-scrollbar p-5 space-y-4">
+            <div class="bg-white rounded-full p-1 shadow-card grid grid-cols-2 gap-1">
+              <button id="type-btn-record" type="button" class="whitespace-nowrap py-2 rounded-full text-[13px] font-semibold bg-brand text-white transition">
+                きろく
+              </button>
+              <button id="type-btn-wish" type="button" class="whitespace-nowrap py-2 rounded-full text-[13px] font-semibold text-muted transition">
+                ウィッシュ
+              </button>
+            </div>
+
+            <div>
+              <label for="entry-date" class="block text-[12px] font-semibold text-muted mb-1.5">日付</label>
+              <input id="entry-date" type="date"
+                class="w-full px-4 py-2.5 rounded-2xl bg-white text-[14px] text-ink shadow-card border border-[#EFECE2] focus:outline-none focus:border-brand" />
+            </div>
+
+            <div>
+              <label for="entry-title" class="block text-[12px] font-semibold text-muted mb-1.5">タイトル</label>
+              <input id="entry-title" type="text" placeholder="気になったこと・好きなこと"
+                class="w-full px-4 py-2.5 rounded-2xl bg-white text-[14px] text-ink placeholder:text-muted shadow-card border border-[#EFECE2] focus:outline-none focus:border-brand" />
+            </div>
+
+            <div>
+              <label for="entry-memo" class="block text-[12px] font-semibold text-muted mb-1.5">メモ</label>
+              <textarea id="entry-memo" rows="3" placeholder="ひとことメモ"
+                class="w-full px-4 py-3 rounded-2xl bg-white text-[14px] text-ink placeholder:text-muted shadow-card border border-[#EFECE2] focus:outline-none focus:border-brand resize-none"></textarea>
+            </div>
+
+            <!-- 写真 -->
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[12px] font-semibold text-muted">写真</span>
+                <button id="btn-remove-photo" type="button" class="hidden whitespace-nowrap text-[12px] font-semibold text-coral">
+                  写真を外す
+                </button>
+              </div>
+              <input id="entry-photo-input" type="file" accept="image/*" class="hidden" />
+              <div id="photo-preview-box" class="hidden relative rounded-2xl overflow-hidden bg-white shadow-card mb-2">
+                <img id="photo-preview-img" src="" alt="選択された写真" class="w-full max-h-48 object-cover" />
+              </div>
+              <button id="btn-pick-photo" type="button"
+                class="w-full py-3 rounded-2xl bg-white border border-dashed border-[#D6D2C4] text-[13px] font-semibold text-muted flex items-center justify-center gap-2 active:scale-[0.99] transition">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect>
+                  <circle cx="9" cy="9" r="2"></circle>
+                  <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path>
+                </svg>
+                <span class="whitespace-nowrap">写真を選ぶ</span>
+              </button>
+            </div>
+
+            <!-- 場所を登録（任意） -->
+            <div class="bg-white rounded-[22px] p-4 shadow-card space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-[12px] font-semibold text-muted flex items-center gap-1.5">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path>
+                    <circle cx="12" cy="10" r="3"></circle>
+                  </svg>
+                  <span>場所を登録（任意）</span>
+                </span>
+                <button id="btn-clear-place" type="button" class="hidden whitespace-nowrap text-[12px] font-semibold text-coral">
+                  場所をクリア
+                </button>
+              </div>
+
+              <!-- Nominatim検索 -->
+              <div class="flex items-center gap-2">
+                <input id="place-search-input" type="text" placeholder="店名や住所で検索"
+                  class="flex-1 min-w-0 px-3.5 py-2 rounded-full bg-cream text-[13px] text-ink placeholder:text-muted border border-[#EFECE2] focus:outline-none focus:border-brand" />
+                <button id="btn-place-search" type="button"
+                  class="whitespace-nowrap shrink-0 px-4 py-2 rounded-full bg-ink text-white text-[12px] font-semibold active:scale-95 transition">
+                  検索
+                </button>
+              </div>
+
+              <!-- 検索候補リスト -->
+              <div id="place-search-results" class="hidden rounded-2xl bg-cream border border-[#EFECE2] divide-y divide-[#EFECE2] max-h-40 overflow-y-auto"></div>
+
+              <!-- ミニマップトグル -->
+              <button id="btn-toggle-picker-map" type="button"
+                class="w-full py-2.5 rounded-full bg-cream text-ink text-[12px] font-semibold flex items-center justify-center gap-1.5 active:scale-[0.99] transition">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon>
+                  <line x1="9" y1="3" x2="9" y2="18"></line>
+                  <line x1="15" y1="6" x2="15" y2="21"></line>
+                </svg>
+                <span id="picker-map-toggle-label" class="whitespace-nowrap">地図からタップして選ぶ</span>
+              </button>
+
+              <!-- 折りたたみミニマップ -->
+              <div id="picker-map-wrap" class="hidden space-y-1.5">
+                <div id="picker-map"></div>
+                <p class="text-[11px] text-muted text-center">地図をタップしてピンを立てられます</p>
+              </div>
+
+              <!-- 選択された場所名（編集可能） -->
+              <div id="selected-place-fields" class="hidden space-y-1.5 pt-1">
+                <label for="entry-place-name" class="block text-[11px] font-semibold text-muted">表示する場所名</label>
+                <input id="entry-place-name" type="text" placeholder="カフェの名前など"
+                  class="w-full px-3.5 py-2 rounded-full bg-cream text-[13px] text-ink border border-[#EFECE2] focus:outline-none focus:border-brand" />
+              </div>
+            </div>
+
+            <!-- タグ -->
+            <div>
+              <span class="block text-[12px] font-semibold text-muted mb-2">タグ</span>
+              <div id="modal-tags-picker" class="flex flex-wrap gap-2 mb-2.5"></div>
+              <div class="flex items-center gap-2">
+                <input id="modal-inline-tag" type="text" maxlength="16" placeholder="新しいタグを追加"
+                  class="flex-1 min-w-0 px-3.5 py-2 rounded-full bg-white text-[13px] text-ink placeholder:text-muted border border-[#EFECE2] focus:outline-none focus:border-brand" />
+                <button id="btn-modal-add-tag" type="button"
+                  class="whitespace-nowrap shrink-0 px-4 py-2 rounded-full bg-ink text-white text-[12px] font-semibold active:scale-95 transition">
+                  追加
+                </button>
+              </div>
+            </div>
+
+            <div id="delete-entry-wrap" class="hidden pt-2">
+              <button id="btn-delete-entry" type="button"
+                class="w-full py-2.5 rounded-full bg-coral/12 text-coral text-[13px] font-bold active:scale-[0.99] transition whitespace-nowrap">
+                この項目を削除
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- トースト通知 -->
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    </div>
+  </div>
+
+  <!-- Leaflet JS (APIキー不要) -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    (() => {
+      'use strict';
+
+      /* ==================== 定数・8色パレット・7種シェイプ ==================== */
+      const DB_NAME = 'HibiKirokuDB_v4';
+      const DB_VERSION = 1;
+      const STORE_NAME = 'appState';
+      const STATE_KEY = 'main';
+      const LS_FALLBACK_KEY = 'HibiKirokuDB_v4_fallback';
+      const TILE_URL = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+      const TILE_ATTR = '&copy; OpenStreetMap &copy; CARTO';
+
+      const TAG_PALETTE = [
+        '#F2995E', // ピーチ
+        '#477B72', // ティール
+        '#6C82EA', // ラベンダー
+        '#F5B841', // ハニー
+        '#FF738F', // ローズ
+        '#4DB89C', // ミント
+        '#D97757', // テラコッタ
+        '#7B879E', // スレート
+      ];
+
+      const SHAPE_KEYS = ['circle', 'cloud', 'triangle', 'arch', 'squircle', 'pebble', 'clover'];
+      const SHAPE_PATHS = {
+        'circle':   'M 60 8 A 52 52 0 1 0 60 112 A 52 52 0 1 0 60 8 Z',
+        'cloud':    'M 60 8 C 70 8 75 15 82 14 C 92 13 102 22 101 33 C 100 40 111 45 111 56 C 111 66 103 72 104 80 C 105 91 96 101 85 100 C 78 99 73 111 62 111 C 52 111 46 103 38 104 C 27 105 17 96 18 85 C 19 78 8 72 8 61 C 8 51 16 45 15 37 C 14 26 23 16 34 17 C 41 18 48 8 60 8 Z',
+        'triangle': 'M 52 15 C 56 8 64 8 68 15 L 108 86 C 112 93 108 102 100 102 L 20 102 C 12 102 8 93 12 86 Z',
+        'arch':     'M 14 88 L 14 58 C 14 28 34 12 60 12 C 86 12 106 28 106 58 L 106 88 C 106 99 98 106 87 106 L 33 106 C 22 106 14 99 14 88 Z',
+        'squircle': 'M 32 14 L 88 14 C 100 14 106 20 106 32 L 106 88 C 106 100 100 106 88 106 L 32 106 C 20 106 14 100 14 88 L 14 32 C 14 20 20 14 32 14 Z',
+        'pebble':   'M 56 12 C 84 10 108 26 109 54 C 110 82 90 106 60 108 C 30 110 10 92 12 64 C 14 36 28 14 56 12 Z',
+        'clover':   'M 60 22 C 60 8 88 8 92 28 C 112 32 112 60 98 60 C 112 60 112 88 92 92 C 88 112 60 112 60 98 C 60 112 32 112 28 92 C 8 88 8 60 22 60 C 8 60 8 32 28 28 C 32 8 60 8 60 22 Z',
+      };
+
+      const DEFAULT_TAGS = [
+        { name: 'カフェ', color: '#F2995E', shape: 'cloud', rotation: -5 },
+        { name: '本', color: '#477B72', shape: 'squircle', rotation: 7 },
+        { name: 'お気に入り', color: '#6C82EA', shape: 'clover', rotation: 6 },
+        { name: 'アイデア', color: '#F5B841', shape: 'triangle', rotation: -6 },
+        { name: 'ほしいもの', color: '#FF738F', shape: 'circle', rotation: 0 },
+      ];
+
+      /* ==================== ユーティリティ ==================== */
+      function getTodayISO() {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function formatDisplayDate(iso) {
+        return iso ? String(iso).replace(/-/g, '.') : '';
+      }
+
+      function escapeHTML(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function randomShapeKey(index = null) {
+        if (index !== null) return SHAPE_KEYS[index % SHAPE_KEYS.length];
+        return SHAPE_KEYS[Math.floor(Math.random() * SHAPE_KEYS.length)];
+      }
+
+      function randomRotation() {
+        return Math.round(Math.random() * 18 - 9);
+      }
+
+      function hexToRgba(hex, alpha = 0.14) {
+        const clean = (hex || '#6C82EA').replace('#', '');
+        const r = parseInt(clean.slice(0, 2), 16) || 108;
+        const g = parseInt(clean.slice(2, 4), 16) || 130;
+        const b = parseInt(clean.slice(4, 6), 16) || 234;
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      }
+
+      function hexToPastel(hex, mixWhite = 0.7) {
+        const clean = (hex || '#6C82EA').replace('#', '');
+        const r = parseInt(clean.slice(0, 2), 16) || 108;
+        const g = parseInt(clean.slice(2, 4), 16) || 130;
+        const b = parseInt(clean.slice(4, 6), 16) || 234;
+        const pr = Math.round(r + (255 - r) * mixWhite);
+        const pg = Math.round(g + (255 - g) * mixWhite);
+        const pb = Math.round(b + (255 - b) * mixWhite);
+        return `rgb(${pr}, ${pg}, ${pb})`;
+      }
+
+      function hexToDeepText(hex) {
+        const clean = (hex || '#6C82EA').replace('#', '');
+        const r = parseInt(clean.slice(0, 2), 16) || 108;
+        const g = parseInt(clean.slice(2, 4), 16) || 130;
+        const b = parseInt(clean.slice(4, 6), 16) || 234;
+        return `rgb(${Math.round(r * 0.42)}, ${Math.round(g * 0.42)}, ${Math.round(b * 0.42)})`;
+      }
+
+      function hasValidPlace(entry) {
+        return !!(entry && entry.place && typeof entry.place.lat === 'number' && typeof entry.place.lng === 'number');
+      }
+
+      function buildGoogleMapsUrl(place) {
+        if (!place) return '#';
+        const q = encodeURIComponent(`${place.lat},${place.lng}`);
+        return `https://www.google.com/maps/search/?api=1&query=${q}`;
+      }
+
+      function compressImageFile(file, maxSide = 800, quality = 0.78) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+              let { width, height } = img;
+              if (width > maxSide || height > maxSide) {
+                if (width >= height) {
+                  height = Math.round((height * maxSide) / width);
+                  width = maxSide;
+                } else {
+                  width = Math.round((width * maxSide) / height);
+                  height = maxSide;
+                }
+              }
+              const canvas = document.createElement('canvas');
+              canvas.width = width;
+              canvas.height = height;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, width, height);
+              resolve(canvas.toDataURL('image/jpeg', quality));
+            };
+            img.onerror = reject;
+            img.src = reader.result;
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
+      /* ==================== ストレージ（IndexedDB + localStorageフォールバック） ==================== */
+      function openDB() {
+        return new Promise((resolve, reject) => {
+          if (!('indexedDB' in window)) {
+            reject(new Error('IndexedDB unavailable'));
+            return;
+          }
+          try {
+            const req = indexedDB.open(DB_NAME, DB_VERSION);
+            req.onupgradeneeded = () => {
+              const db = req.result;
+              if (!db.objectStoreNames.contains(STORE_NAME)) {
+                db.createObjectStore(STORE_NAME);
+              }
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+          } catch (err) {
+            reject(err);
+          }
+        });
+      }
+
+      async function loadState() {
+        try {
+          const db = await openDB();
+          const result = await new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE_NAME, 'readonly');
+            const req = tx.objectStore(STORE_NAME).get(STATE_KEY);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => reject(req.error);
+          });
+          if (result) return result;
+        } catch {
+          // フォールバックへ
+        }
+        try {
+          const raw = localStorage.getItem(LS_FALLBACK_KEY);
+          return raw ? JSON.parse(raw) : null;
+        } catch {
+          return null;
+        }
+      }
+
+      async function saveState(data) {
+        try {
+          const db = await openDB();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE_NAME, 'readwrite');
+            tx.objectStore(STORE_NAME).put(data, STATE_KEY);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+        } catch {
+          // フォールバックへ
+        }
+        try {
+          localStorage.setItem(LS_FALLBACK_KEY, JSON.stringify(data));
+        } catch {
+          // インメモリ継続
+        }
+      }
+
+      function createInitialState() {
+        const today = getTodayISO();
+        return {
+          tags: DEFAULT_TAGS.map((t) => ({ ...t })),
+          entries: [
+            {
+              id: 'seed-rec-1',
+              type: 'record',
+              date: today,
+              title: '窓際の静かな焙煎カフェ',
+              memo: '深煎りのカフェラテと固めのプリンがすごく好みだった。午後の光が気持ちいいのでまた読書しに行きたい。',
+              tags: ['カフェ', 'お気に入り'],
+              photo: '',
+              place: { name: '清澄白河 ロースタリー', lat: 35.6821, lng: 139.8005 },
+              done: false,
+              createdAt: Date.now() - 4000,
+            },
+            {
+              id: 'seed-rec-2',
+              type: 'record',
+              date: today,
+              title: '路地裏のスコーンと紅茶のお店',
+              memo: '焼きたての紅茶スコーンにクロテッドクリーム。テイクアウトしたクッキーもおいしかった。',
+              tags: ['カフェ'],
+              photo: '',
+              place: { name: '代々木公園 べイクショップ', lat: 35.6678, lng: 139.6897 },
+              done: false,
+              createdAt: Date.now() - 3000,
+            },
+            {
+              id: 'seed-rec-3',
+              type: 'record',
+              date: today,
+              title: 'デザインの余白についての本',
+              memo: '情報を詰め込みすぎないことで安心感が生まれるという章が印象的だった。選書が素敵な本屋さんで発見。',
+              tags: ['本', 'アイデア'],
+              photo: '',
+              place: { name: '神保町 ブックストア', lat: 35.6959, lng: 139.7576 },
+              done: false,
+              createdAt: Date.now() - 2000,
+            },
+            {
+              id: 'seed-wish-1',
+              type: 'wish',
+              date: today,
+              title: '川沿いの朝カフェに行ってみたい',
+              memo: '季節のフルーツトーストとハンドドリップのコーヒーが気になっている。晴れた週末の朝に。',
+              tags: ['カフェ', 'ほしいもの'],
+              photo: '',
+              place: { name: '蔵前 リバーサイドカフェ', lat: 35.7034, lng: 139.7916 },
+              done: false,
+              createdAt: Date.now() - 1000,
+            },
+          ],
+        };
+      }
+
+      function normalizeState(raw) {
+        if (!raw || typeof raw !== 'object') return createInitialState();
+        let tags = Array.isArray(raw.tags) ? raw.tags : [];
+        if (tags.length === 0) {
+          tags = DEFAULT_TAGS.map((t) => ({ ...t }));
+        } else {
+          tags = tags.map((t, idx) => {
+            if (typeof t === 'string') {
+              const preset = DEFAULT_TAGS.find((d) => d.name === t);
+              return {
+                name: t,
+                color: preset ? preset.color : TAG_PALETTE[idx % TAG_PALETTE.length],
+                shape: preset ? preset.shape : randomShapeKey(idx),
+                rotation: preset ? preset.rotation : 0,
+              };
+            }
+            const preset = DEFAULT_TAGS.find((d) => d.name === t.name);
+            return {
+              name: t.name || 'タグ',
+              color: t.color || (preset ? preset.color : TAG_PALETTE[idx % TAG_PALETTE.length]),
+              shape: t.shape && SHAPE_PATHS[t.shape] ? t.shape : (preset ? preset.shape : randomShapeKey(idx)),
+              rotation: typeof t.rotation === 'number' ? t.rotation : (preset ? preset.rotation : 0),
+            };
+          });
+        }
+        const entries = Array.isArray(raw.entries) ? raw.entries : [];
+        return { tags, entries };
+      }
+
+      /* ==================== アプリ状態 ==================== */
+      let state = createInitialState();
+      let currentTab = 'records';
+      let recordsViewMode = 'shapes';
+      let selectedTagFilter = 'ALL';
+      let recentlyGrownTags = [];
+      let searchQuery = '';
+      let searchOpen = false;
+      let wishFilter = 'todo';
+
+      // マップ状態
+      let mainMap = null;
+      let mainMapMarkersLayer = null;
+      let mapTypeFilter = 'all';
+      let mapTagFilter = 'ALL';
+      let selectedMapEntryId = null;
+
+      // タグ作成・編集状態
+      let newTagColor = TAG_PALETTE[0];
+      let newTagShape = SHAPE_KEYS[0];
+      let editingTagName = null;
+      let editingTagColor = TAG_PALETTE[0];
+      let editingTagShape = SHAPE_KEYS[0];
+
+      // 詳細・追加編集モーダル状態
+      let viewingEntryId = null;
+      let editingEntryId = null;
+      let modalType = 'record';
+      let modalSelectedTags = [];
+      let modalPhotoDataUrl = '';
+      let modalPlace = null; // { name, lat, lng } | null
+      let pickerMap = null;
+      let pickerMarker = null;
+      let pickerMapOpen = false;
+
+      // アニメーション制御
+      let currentSlantProgress = 0;
+      let slantAnimId = null;
+      let currentNotchX = null;
+      let notchAnimId = null;
+      let toastTimer = null;
+      let isShapeNavigating = false;
+      let lastOpenedShapeInfo = null;
+      let currentHeaderDecoKey = 'circle:0';
+      let headerDecoTimer = null;
+
+      /* ==================== DOM参照 ==================== */
+      const els = {
+        appShell: document.getElementById('app-shell'),
+        appHeader: document.getElementById('app-header'),
+        headerSlantPath: document.getElementById('header-slant-path'),
+        headerDecoLgSvg: document.getElementById('header-deco-lg-svg'),
+        headerDecoLgPath: document.getElementById('header-deco-lg-path'),
+        headerDecoSmSvg: document.getElementById('header-deco-sm-svg'),
+        headerDecoSmPath: document.getElementById('header-deco-sm-path'),
+        btnHeaderBack: document.getElementById('btn-header-back'),
+        headerTitle: document.getElementById('header-title'),
+        headerCountPill: document.getElementById('header-count-pill'),
+        btnSearchToggle: document.getElementById('btn-search-toggle'),
+        searchBarWrap: document.getElementById('search-bar-wrap'),
+        searchInput: document.getElementById('search-input'),
+        btnClearSearch: document.getElementById('btn-clear-search'),
+        appMain: document.getElementById('app-main'),
+        shapePortalLayer: document.getElementById('shape-portal-layer'),
+
+        viewRecords: document.getElementById('view-records'),
+        recordsShapesView: document.getElementById('records-shapes-view'),
+        shapesCanvas: document.getElementById('shapes-canvas'),
+        btnViewAllRecords: document.getElementById('btn-view-all-records'),
+        allRecordsBadge: document.getElementById('all-records-badge'),
+        recordsDetailView: document.getElementById('records-detail-view'),
+        recordsList: document.getElementById('records-list'),
+        recordsEmpty: document.getElementById('records-empty'),
+
+        viewWishlist: document.getElementById('view-wishlist'),
+        segWishTodo: document.getElementById('seg-wish-todo'),
+        segWishDone: document.getElementById('seg-wish-done'),
+        wishTodoCount: document.getElementById('wish-todo-count'),
+        wishDoneCount: document.getElementById('wish-done-count'),
+        wishlistList: document.getElementById('wishlist-list'),
+        wishlistEmpty: document.getElementById('wishlist-empty'),
+
+        viewMap: document.getElementById('view-map'),
+        mapTypePills: Array.from(document.querySelectorAll('.map-type-pill')),
+        mapTagFilters: document.getElementById('map-tag-filters'),
+        btnMapLocate: document.getElementById('btn-map-locate'),
+        btnMapFit: document.getElementById('btn-map-fit'),
+        mapPreviewCard: document.getElementById('map-preview-card'),
+        mapPreviewThumb: document.getElementById('map-preview-thumb'),
+        mapPreviewType: document.getElementById('map-preview-type'),
+        mapPreviewTitle: document.getElementById('map-preview-title'),
+        mapPreviewPlace: document.getElementById('map-preview-place'),
+        mapPreviewTags: document.getElementById('map-preview-tags'),
+        btnCloseMapPreview: document.getElementById('btn-close-map-preview'),
+        btnMapPreviewDetail: document.getElementById('btn-map-preview-detail'),
+        btnMapPreviewGmaps: document.getElementById('btn-map-preview-gmaps'),
+
+        viewTags: document.getElementById('view-tags'),
+        statRecords: document.getElementById('stat-records'),
+        statWishTodo: document.getElementById('stat-wish-todo'),
+        statWishDone: document.getElementById('stat-wish-done'),
+        statMapCount: document.getElementById('stat-map-count'),
+        inputNewTag: document.getElementById('input-new-tag'),
+        btnAddTag: document.getElementById('btn-add-tag'),
+        newTagPalette: document.getElementById('new-tag-palette'),
+        newTagShapes: document.getElementById('new-tag-shapes'),
+        tagsTotalBadge: document.getElementById('tags-total-badge'),
+        tagsManageList: document.getElementById('tags-manage-list'),
+
+        btnFabAdd: document.getElementById('btn-fab-add'),
+        bottomNav: document.getElementById('bottom-nav'),
+        navNotchSvg: document.getElementById('nav-notch-svg'),
+        navNotchPath: document.getElementById('nav-notch-path'),
+        navButtons: Array.from(document.querySelectorAll('.nav-btn')),
+
+        detailModal: document.getElementById('detail-modal'),
+        btnCloseDetail: document.getElementById('btn-close-detail'),
+        btnEditFromDetail: document.getElementById('btn-edit-from-detail'),
+        btnDeleteFromDetail: document.getElementById('btn-delete-from-detail'),
+        detailModalDate: document.getElementById('detail-modal-date'),
+        detailModalPhotoWrap: document.getElementById('detail-modal-photo-wrap'),
+        detailModalPhoto: document.getElementById('detail-modal-photo'),
+        detailModalTitle: document.getElementById('detail-modal-title'),
+        detailModalMemo: document.getElementById('detail-modal-memo'),
+        detailModalTags: document.getElementById('detail-modal-tags'),
+        detailModalPlaceWrap: document.getElementById('detail-modal-place-wrap'),
+        detailModalPlaceName: document.getElementById('detail-modal-place-name'),
+        detailModalGmapsLink: document.getElementById('detail-modal-gmaps-link'),
+
+        tagEditModal: document.getElementById('tag-edit-modal'),
+        btnCloseTagEdit: document.getElementById('btn-close-tag-edit'),
+        btnSaveTagEdit: document.getElementById('btn-save-tag-edit'),
+        btnDeleteTagModal: document.getElementById('btn-delete-tag-modal'),
+        tagEditPreview: document.getElementById('tag-edit-preview'),
+        tagEditName: document.getElementById('tag-edit-name'),
+        tagEditPalette: document.getElementById('tag-edit-palette'),
+        tagEditShapes: document.getElementById('tag-edit-shapes'),
+
+        entryModal: document.getElementById('entry-modal'),
+        modalHeading: document.getElementById('modal-heading'),
+        btnCloseModal: document.getElementById('btn-close-modal'),
+        btnSaveEntry: document.getElementById('btn-save-entry'),
+        typeBtnRecord: document.getElementById('type-btn-record'),
+        typeBtnWish: document.getElementById('type-btn-wish'),
+        entryDate: document.getElementById('entry-date'),
+        entryTitle: document.getElementById('entry-title'),
+        entryMemo: document.getElementById('entry-memo'),
+        entryPhotoInput: document.getElementById('entry-photo-input'),
+        photoPreviewBox: document.getElementById('photo-preview-box'),
+        photoPreviewImg: document.getElementById('photo-preview-img'),
+        btnPickPhoto: document.getElementById('btn-pick-photo'),
+        btnRemovePhoto: document.getElementById('btn-remove-photo'),
+
+        btnClearPlace: document.getElementById('btn-clear-place'),
+        placeSearchInput: document.getElementById('place-search-input'),
+        btnPlaceSearch: document.getElementById('btn-place-search'),
+        placeSearchResults: document.getElementById('place-search-results'),
+        btnTogglePickerMap: document.getElementById('btn-toggle-picker-map'),
+        pickerMapToggleLabel: document.getElementById('picker-map-toggle-label'),
+        pickerMapWrap: document.getElementById('picker-map-wrap'),
+        selectedPlaceFields: document.getElementById('selected-place-fields'),
+        entryPlaceName: document.getElementById('entry-place-name'),
+
+        modalTagsPicker: document.getElementById('modal-tags-picker'),
+        modalInlineTag: document.getElementById('modal-inline-tag'),
+        btnModalAddTag: document.getElementById('btn-modal-add-tag'),
+        deleteEntryWrap: document.getElementById('delete-entry-wrap'),
+        btnDeleteEntry: document.getElementById('btn-delete-entry'),
+
+        toast: document.getElementById('toast'),
+      };
+
+      /* ==================== ヘルパー ==================== */
+      function getTagColor(name) {
+        const found = state.tags.find((t) => t.name === name);
+        return found ? found.color : '#6C82EA';
+      }
+
+      function getPrimaryTagColor(tagNames) {
+        if (tagNames && tagNames.length > 0) return getTagColor(tagNames[0]);
+        return '#6C82EA';
+      }
+
+      function showToast(msg) {
+        els.toast.textContent = msg;
+        els.toast.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          els.toast.classList.remove('is-visible');
+        }, 2100);
+      }
+
+      function pinIconSmallSVG() {
+        return `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path><circle cx="12" cy="10" r="3"></circle></svg>`;
+      }
+
+      /* ==================== ヘッダー装飾シェイプ連動 ==================== */
+      function updateHeaderDecoShape(shapeKey = 'circle', rotation = 0) {
+        const safeShape = SHAPE_PATHS[shapeKey] ? shapeKey : 'circle';
+        const nextKey = `${safeShape}:${rotation}`;
+        if (nextKey === currentHeaderDecoKey) return;
+        currentHeaderDecoKey = nextKey;
+
+        clearTimeout(headerDecoTimer);
+        els.headerDecoLgSvg.classList.add('is-morphing');
+        els.headerDecoSmSvg.classList.add('is-morphing');
+
+        headerDecoTimer = setTimeout(() => {
+          const pathD = SHAPE_PATHS[safeShape];
+          els.headerDecoLgPath.setAttribute('d', pathD);
+          els.headerDecoSmPath.setAttribute('d', pathD);
+          els.headerDecoLgSvg.style.transform = `rotate(${rotation}deg)`;
+          els.headerDecoSmSvg.style.transform = `rotate(${-rotation}deg)`;
+
+          requestAnimationFrame(() => {
+            els.headerDecoLgSvg.classList.remove('is-morphing');
+            els.headerDecoSmSvg.classList.remove('is-morphing');
+          });
+        }, 140);
+      }
+
+      function updateHeaderAppearance(detailCount = null) {
+        const hasSearch = searchQuery.trim().length > 0;
+        const isRecordDetail = currentTab === 'records' && (recordsViewMode === 'detail' || hasSearch);
+
+        if (isRecordDetail) {
+          els.btnHeaderBack.classList.remove('hidden');
+          els.headerCountPill.classList.remove('hidden');
+          if (detailCount !== null) {
+            els.headerCountPill.textContent = `${detailCount}件`;
+          }
+
+          if (hasSearch) {
+            els.headerTitle.textContent = `検索: ${searchQuery.trim()}`;
+            els.headerSlantPath.setAttribute('fill', '#6C82EA');
+            updateHeaderDecoShape('circle', 0);
+          } else if (selectedTagFilter === 'ALL') {
+            els.headerTitle.textContent = 'すべてのきろく';
+            els.headerSlantPath.setAttribute('fill', '#6C82EA');
+            updateHeaderDecoShape('circle', 0);
+          } else if (selectedTagFilter === '__UNTAGGED__') {
+            els.headerTitle.textContent = 'その他';
+            els.headerSlantPath.setAttribute('fill', '#7B879E');
+            updateHeaderDecoShape('pebble', -5);
+          } else {
+            const tagObj = state.tags.find((t) => t.name === selectedTagFilter);
+            els.headerTitle.textContent = selectedTagFilter;
+            els.headerSlantPath.setAttribute('fill', getTagColor(selectedTagFilter));
+            updateHeaderDecoShape(
+              tagObj && tagObj.shape ? tagObj.shape : 'circle',
+              tagObj && typeof tagObj.rotation === 'number' ? tagObj.rotation : 0
+            );
+          }
+          return;
+        }
+
+        els.btnHeaderBack.classList.add('hidden');
+        els.headerCountPill.classList.add('hidden');
+        els.headerSlantPath.setAttribute('fill', '#6C82EA');
+        updateHeaderDecoShape('circle', 0);
+
+        const titles = {
+          records: '日々のきろく',
+          wishlist: 'ウィッシュリスト',
+          map: 'マップ',
+          tags: 'タグとまとめ',
+        };
+        els.headerTitle.textContent = titles[currentTab] || '日々のきろく';
+      }
+
+      /* ==================== ヘッダー斜めカットアニメーション ==================== */
+      function buildSlantPath(p) {
+        const rightCornerY = 88 + 16 * p;
+        const rightEndY = 104 + 14 * p;
+        const leftEndY = 118 - 14 * p;
+        const leftCornerY = 104 - 16 * p;
+        return `M 0 0 L 430 0 L 430 ${rightCornerY.toFixed(1)} Q 430 ${rightEndY.toFixed(1)} 416 ${rightEndY.toFixed(1)} L 16 ${leftEndY.toFixed(1)} Q 0 ${leftEndY.toFixed(1)} 0 ${leftCornerY.toFixed(1)} Z`;
+      }
+
+      function animateHeaderSlant(targetP) {
+        els.appHeader.classList.toggle('is-slant-left', targetP === 1);
+        if (slantAnimId) cancelAnimationFrame(slantAnimId);
+        const startP = currentSlantProgress;
+        const startTime = performance.now();
+        const duration = 380;
+
+        function step(now) {
+          const t = Math.min(1, (now - startTime) / duration);
+          const ease = 1 - Math.pow(1 - t, 3);
+          currentSlantProgress = startP + (targetP - startP) * ease;
+          els.headerSlantPath.setAttribute('d', buildSlantPath(currentSlantProgress));
+          if (t < 1) {
+            slantAnimId = requestAnimationFrame(step);
+          } else {
+            currentSlantProgress = targetP;
+          }
+        }
+        slantAnimId = requestAnimationFrame(step);
+      }
+
+      /* ==================== ボトムナビ U字ノッチ（4タブ対応） ==================== */
+      function buildNavNotchPath(w, h, cx) {
+        const notchHalf = 38;
+        const depth = 34;
+        const leftX = cx - notchHalf;
+        const rightX = cx + notchHalf;
+        return [
+          `M 0 18`,
+          `Q 0 0 18 0`,
+          `L ${Math.max(18, leftX - 12).toFixed(1)} 0`,
+          `C ${(leftX + 4).toFixed(1)} 0 ${(leftX + 9).toFixed(1)} ${depth} ${cx.toFixed(1)} ${depth}`,
+          `C ${(rightX - 9).toFixed(1)} ${depth} ${(rightX - 4).toFixed(1)} 0 ${Math.min(w - 18, rightX + 12).toFixed(1)} 0`,
+          `L ${(w - 18).toFixed(1)} 0`,
+          `Q ${w} 0 ${w} 18`,
+          `L ${w} ${h}`,
+          `L 0 ${h} Z`,
+        ].join(' ');
+      }
+
+      function getActiveNavCenterX() {
+        const tabOrder = ['records', 'wishlist', 'map', 'tags'];
+        const idx = Math.max(0, tabOrder.indexOf(currentTab));
+        const w = els.bottomNav.clientWidth || 390;
+        return (w / 4) * (idx + 0.5);
+      }
+
+      function animateNavNotch(immediate = false) {
+        const w = els.bottomNav.clientWidth || 390;
+        const h = 74;
+        els.navNotchSvg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+        const targetX = getActiveNavCenterX();
+
+        if (immediate || currentNotchX === null) {
+          currentNotchX = targetX;
+          els.navNotchPath.setAttribute('d', buildNavNotchPath(w, h, targetX));
+          return;
+        }
+
+        if (notchAnimId) cancelAnimationFrame(notchAnimId);
+        const startX = currentNotchX;
+        const startTime = performance.now();
+        const duration = 340;
+
+        function step(now) {
+          const t = Math.min(1, (now - startTime) / duration);
+          const ease = 1 - Math.pow(1 - t, 3);
+          currentNotchX = startX + (targetX - startX) * ease;
+          els.navNotchPath.setAttribute('d', buildNavNotchPath(w, h, currentNotchX));
+          if (t < 1) {
+            notchAnimId = requestAnimationFrame(step);
+          } else {
+            currentNotchX = targetX;
+          }
+        }
+        notchAnimId = requestAnimationFrame(step);
+      }
+
+      /* ==================== ビュー1：育つタグシェイプ＆一覧 ==================== */
+      function getShapeSize(count) {
+        const size = Math.round(88 + Math.sqrt(Math.max(0, count)) * 27);
+        return Math.min(168, Math.max(88, size));
+      }
+
+      function packShapes(items, containerWidth) {
+        const width = Math.max(260, containerWidth || 340);
+        const pad = 10;
+        const gap = 10;
+        const sorted = [...items].sort((a, b) => b.size - a.size);
+        const placed = [];
+
+        sorted.forEach((item, idx) => {
+          const r = item.size / 2;
+          let bestX = width / 2;
+          let bestY = pad + r;
+
+          if (idx === 0) {
+            bestX = width * 0.44;
+            bestY = pad + r + 4;
+          } else {
+            let found = false;
+            for (let y = pad + r; y < 1400 && !found; y += 8) {
+              const stepX = 10;
+              const startLeft = idx % 2 === 1;
+              const minX = pad + r;
+              const maxX = Math.max(minX, width - pad - r);
+              for (let offset = 0; offset <= maxX - minX; offset += stepX) {
+                const x = startLeft ? minX + offset : maxX - offset;
+                let overlaps = false;
+                for (let j = 0; j < placed.length; j++) {
+                  const p = placed[j];
+                  const dx = x - p.x;
+                  const dy = y - p.y;
+                  const minDist = r + p.r + gap;
+                  if (dx * dx + dy * dy < minDist * minDist) {
+                    overlaps = true;
+                    break;
+                  }
+                }
+                if (!overlaps) {
+                  bestX = x;
+                  bestY = y;
+                  found = true;
+                  break;
+                }
+              }
+            }
+          }
+          placed.push({ ...item, x: bestX, y: bestY, r });
+        });
+
+        let minLeft = Infinity;
+        let maxRight = -Infinity;
+        let maxBottom = 260;
+
+        placed.forEach((p) => {
+          minLeft = Math.min(minLeft, p.x - p.r);
+          maxRight = Math.max(maxRight, p.x + p.r);
+          maxBottom = Math.max(maxBottom, p.y + p.r + pad);
+        });
+
+        if (placed.length > 0 && isFinite(minLeft) && isFinite(maxRight)) {
+          const shiftX = (width - (maxRight - minLeft)) / 2 - minLeft;
+          placed.forEach((p) => { p.x += shiftX; });
+        }
+
+        return { placed, height: Math.ceil(maxBottom) };
+      }
+
+      function renderShapesHome() {
+        const recordEntries = state.entries.filter((e) => e.type === 'record');
+        els.allRecordsBadge.textContent = `${recordEntries.length}`;
+
+        const shapeItems = state.tags.map((tag) => {
+          const count = recordEntries.filter((e) => e.tags && e.tags.includes(tag.name)).length;
+          return {
+            key: tag.name,
+            label: tag.name,
+            count,
+            color: tag.color,
+            shape: tag.shape || 'circle',
+            rotation: typeof tag.rotation === 'number' ? tag.rotation : 0,
+            size: getShapeSize(count),
+          };
+        });
+
+        const untaggedCount = recordEntries.filter((e) => !e.tags || e.tags.length === 0).length;
+        if (untaggedCount > 0) {
+          shapeItems.push({
+            key: '__UNTAGGED__',
+            label: 'その他',
+            count: untaggedCount,
+            color: '#7B879E',
+            shape: 'pebble',
+            rotation: -5,
+            size: getShapeSize(untaggedCount),
+          });
+        }
+
+        const canvasW = els.shapesCanvas.clientWidth || 340;
+        const { placed, height } = packShapes(shapeItems, canvasW);
+        els.shapesCanvas.style.height = `${height}px`;
+
+        const floatAnims = ['floatA', 'floatB', 'floatC'];
+
+        els.shapesCanvas.innerHTML = placed.map((item, idx) => {
+          const pathD = SHAPE_PATHS[item.shape] || SHAPE_PATHS.circle;
+          const fill = hexToPastel(item.color, 0.7);
+          const textColor = hexToDeepText(item.color);
+          const isGrowing = recentlyGrownTags.includes(item.key);
+          const fontSize = item.size >= 132 ? 14 : (item.size >= 108 ? 13 : 12);
+
+          const floatAnim = floatAnims[idx % floatAnims.length];
+          const floatDuration = (4.8 + ((idx * 7) % 10) * 0.18).toFixed(1);
+          const floatDelay = (-((idx * 1.4) % 5.6)).toFixed(2);
+
+          return `
+            <button type="button"
+              data-open-shape="${escapeHTML(item.key)}"
+              class="tag-shape-item"
+              style="left: ${(item.x - item.r).toFixed(1)}px; top: ${(item.y - item.r).toFixed(1)}px; width: ${item.size}px; height: ${item.size}px;">
+              <span class="tag-shape-float" style="animation: ${floatAnim} ${floatDuration}s ease-in-out ${floatDelay}s infinite;">
+                <span class="tag-shape-squish ${isGrowing ? 'is-growing' : ''}">
+                  <svg class="tag-shape-svg" viewBox="0 0 120 120" style="transform: rotate(${item.rotation}deg);" aria-hidden="true">
+                    <path d="${pathD}" fill="${fill}" />
+                  </svg>
+                  <span class="tag-shape-label" style="color: ${textColor};">
+                    <span class="font-bold whitespace-nowrap leading-tight" style="font-size: ${fontSize}px;">${escapeHTML(item.label)}</span>
+                    <span class="text-[11px] font-semibold opacity-75 mt-0.5 whitespace-nowrap">${item.count}</span>
+                  </span>
+                </span>
+              </span>
+            </button>
+          `;
+        }).join('');
+
+        if (recentlyGrownTags.length > 0) {
+          setTimeout(() => { recentlyGrownTags = []; }, 660);
+        }
+      }
+
+      function renderRecordsView() {
+        if (selectedTagFilter !== 'ALL' && selectedTagFilter !== '__UNTAGGED__' && !state.tags.some((t) => t.name === selectedTagFilter)) {
+          selectedTagFilter = 'ALL';
+        }
+
+        const hasSearch = searchQuery.trim().length > 0;
+        const showDetail = recordsViewMode === 'detail' || hasSearch;
+
+        els.recordsShapesView.classList.toggle('hidden', showDetail);
+        els.recordsDetailView.classList.toggle('hidden', !showDetail);
+
+        if (!showDetail) {
+          updateHeaderAppearance();
+          renderShapesHome();
+          return;
+        }
+
+        const q = searchQuery.trim().toLowerCase();
+        const items = state.entries
+          .filter((e) => e.type === 'record')
+          .filter((e) => {
+            if (hasSearch) return true;
+            if (selectedTagFilter === 'ALL') return true;
+            if (selectedTagFilter === '__UNTAGGED__') return !e.tags || e.tags.length === 0;
+            return e.tags && e.tags.includes(selectedTagFilter);
+          })
+          .filter((e) => {
+            if (!q) return true;
+            return (
+              (e.title || '').toLowerCase().includes(q) ||
+              (e.memo || '').toLowerCase().includes(q) ||
+              (e.place && e.place.name ? e.place.name.toLowerCase().includes(q) : false) ||
+              (e.tags || []).some((t) => t.toLowerCase().includes(q))
+            );
+          })
+          .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
+
+        updateHeaderAppearance(items.length);
+
+        if (items.length === 0) {
+          els.recordsList.innerHTML = '';
+          els.recordsEmpty.classList.remove('hidden');
+          return;
+        }
+        els.recordsEmpty.classList.add('hidden');
+
+        els.recordsList.innerHTML = items.map((item) => {
+          const primaryColor = getPrimaryTagColor(item.tags);
+          const tagsHTML = (item.tags || []).map((t) => {
+            const c = getTagColor(t);
+            return `
+              <span class="whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
+                style="background-color: ${hexToRgba(c, 0.14)}; color: ${c};">
+                ${escapeHTML(t)}
+              </span>
+            `;
+          }).join('');
+
+          const placeHTML = hasValidPlace(item) && item.place.name
+            ? `<p class="text-[11px] font-medium text-muted flex items-center gap-1 mt-1.5 truncate">${pinIconSmallSVG()}<span class="truncate">${escapeHTML(item.place.name)}</span></p>`
+            : '';
+
+          const leftThumbHTML = item.photo
+            ? `<div class="shrink-0 w-[68px] h-[68px] rounded-[20px] overflow-hidden shadow-card bg-white">
+                 <img src="${item.photo}" alt="" class="w-full h-full object-cover" />
+               </div>`
+            : `<div class="shrink-0 w-[68px] h-[68px] rounded-[20px] flex items-center justify-center shadow-card"
+                 style="background-color: ${hexToRgba(primaryColor, 0.16)}; color: ${primaryColor};">
+                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                   <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path>
+                 </svg>
+               </div>`;
+
+          return `
+            <article data-entry-id="${escapeHTML(item.id)}"
+              class="entry-card flex items-stretch gap-3 active:scale-[0.99] transition cursor-pointer">
+              <div class="pt-1">${leftThumbHTML}</div>
+              <div class="flex-1 min-w-0 bg-white rounded-[22px] p-4 shadow-card">
+                <p class="text-[11px] font-semibold text-muted tracking-wide mb-1">${escapeHTML(formatDisplayDate(item.date))}</p>
+                <h3 class="text-[15px] font-bold text-ink break-words leading-snug">${escapeHTML(item.title)}</h3>
+                ${item.memo ? `<p class="text-[13px] text-muted break-words leading-relaxed line-clamp-2 mt-1">${escapeHTML(item.memo)}</p>` : ''}
+                ${placeHTML}
+                ${tagsHTML ? `<div class="flex flex-wrap gap-1.5 mt-2.5">${tagsHTML}</div>` : ''}
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
+
+      /* ==================== ビュー2：ウィッシュリスト ==================== */
+      function renderWishlistView() {
+        const allWishes = state.entries.filter((e) => e.type === 'wish');
+        const todoCount = allWishes.filter((e) => !e.done).length;
+        const doneCount = allWishes.filter((e) => e.done).length;
+
+        els.wishTodoCount.textContent = `${todoCount}`;
+        els.wishDoneCount.textContent = `${doneCount}`;
+
+        const isTodo = wishFilter === 'todo';
+        els.segWishTodo.className = `whitespace-nowrap py-2 rounded-full text-[13px] font-semibold transition ${isTodo ? 'bg-brand text-white' : 'text-muted'}`;
+        els.segWishDone.className = `whitespace-nowrap py-2 rounded-full text-[13px] font-semibold transition ${!isTodo ? 'bg-brand text-white' : 'text-muted'}`;
+
+        const q = searchQuery.trim().toLowerCase();
+        const items = allWishes
+          .filter((e) => (isTodo ? !e.done : e.done))
+          .filter((e) => {
+            if (!q) return true;
+            return (
+              (e.title || '').toLowerCase().includes(q) ||
+              (e.memo || '').toLowerCase().includes(q) ||
+              (e.place && e.place.name ? e.place.name.toLowerCase().includes(q) : false) ||
+              (e.tags || []).some((t) => t.toLowerCase().includes(q))
+            );
+          })
+          .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
+
+        if (items.length === 0) {
+          els.wishlistList.innerHTML = '';
+          els.wishlistEmpty.classList.remove('hidden');
+          return;
+        }
+        els.wishlistEmpty.classList.add('hidden');
+
+        els.wishlistList.innerHTML = items.map((item) => {
+          const primaryColor = getPrimaryTagColor(item.tags);
+          const tagsHTML = (item.tags || []).map((t) => {
+            const c = getTagColor(t);
+            return `
+              <span class="whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
+                style="background-color: ${hexToRgba(c, 0.14)}; color: ${c};">
+                ${escapeHTML(t)}
+              </span>
+            `;
+          }).join('');
+
+          const placeHTML = hasValidPlace(item) && item.place.name
+            ? `<p class="text-[11px] font-medium text-muted flex items-center gap-1 mt-1.5 truncate">${pinIconSmallSVG()}<span class="truncate">${escapeHTML(item.place.name)}</span></p>`
+            : '';
+
+          return `
+            <article data-entry-id="${escapeHTML(item.id)}"
+              class="entry-card bg-white rounded-[22px] p-4 shadow-card flex items-start gap-3 active:scale-[0.99] transition cursor-pointer">
+              <button type="button" data-toggle-wish="${escapeHTML(item.id)}" aria-label="達成を切り替え"
+                class="shrink-0 mt-0.5 w-6 h-6 rounded-full flex items-center justify-center transition"
+                style="${item.done
+                  ? `background-color: ${primaryColor}; border: 2px solid ${primaryColor}; color: #FFFFFF;`
+                  : `background-color: transparent; border: 2px solid ${primaryColor}; color: transparent;`}">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </button>
+
+              <div class="flex-1 min-w-0">
+                <h3 class="text-[15px] font-bold break-words leading-snug ${item.done ? 'line-through text-muted' : 'text-ink'}">${escapeHTML(item.title)}</h3>
+                ${item.memo ? `<p class="text-[13px] text-muted break-words leading-relaxed line-clamp-2 mt-1">${escapeHTML(item.memo)}</p>` : ''}
+                ${placeHTML}
+                <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                  ${tagsHTML}
+                  <span class="text-[11px] font-semibold text-muted ml-auto whitespace-nowrap">${escapeHTML(formatDisplayDate(item.date))}</span>
+                </div>
+              </div>
+
+              ${item.photo ? `
+                <div class="shrink-0 w-14 h-14 rounded-2xl overflow-hidden bg-cream">
+                  <img src="${item.photo}" alt="" class="w-full h-full object-cover" />
+                </div>
+              ` : ''}
+            </article>
+          `;
+        }).join('');
+      }
+
+      /* ==================== ビュー3：マップ（Leaflet） ==================== */
+      function initMainMapIfNeeded() {
+        if (mainMap || typeof L === 'undefined') return;
+        mainMap = L.map('main-map', {
+          zoomControl: false,
+          attributionControl: true,
+        }).setView([35.685, 139.755], 12);
+
+        L.tileLayer(TILE_URL, {
+          attribution: TILE_ATTR,
+          maxZoom: 19,
+        }).addTo(mainMap);
+
+        mainMapMarkersLayer = L.layerGroup().addTo(mainMap);
+
+        mainMap.on('click', () => {
+          closeMapPreview();
+        });
+      }
+
+      function createCustomPinIcon(entry, isSelected = false) {
+        const color = getPrimaryTagColor(entry.tags);
+        const isWish = entry.type === 'wish';
+        const innerSVG = isWish
+          ? `<polygon points="17 9.5 19.1 13.7 23.7 14.4 20.3 17.6 21.1 22.2 17 20 12.9 22.2 13.7 17.6 10.3 14.4 14.9 13.7 17 9.5" fill="#FFFFFF" />`
+          : `<circle cx="17" cy="16" r="5" fill="#FFFFFF" />`;
+
+        const html = `
+          <div class="marker-pin-wrap ${isSelected ? 'is-selected' : ''}">
+            <svg width="34" height="42" viewBox="0 0 34 42" fill="none">
+              <path d="M17 1C8.7 1 2 7.7 2 16C2 26.5 17 40.5 17 40.5C17 40.5 32 26.5 32 16C32 7.7 25.3 1 17 1Z"
+                fill="${color}" stroke="#FFFFFF" stroke-width="2" />
+              ${innerSVG}
+            </svg>
+          </div>
+        `;
+        return L.divIcon({
+          className: 'custom-svg-marker',
+          html,
+          iconSize: [34, 42],
+          iconAnchor: [17, 40],
+        });
+      }
+
+      function renderMapFilters() {
+        els.mapTypePills.forEach((btn) => {
+          const active = btn.dataset.mapType === mapTypeFilter;
+          btn.className = `map-type-pill whitespace-nowrap shrink-0 px-3.5 py-1.5 rounded-full text-[12px] font-semibold shadow-card transition ${
+            active ? 'bg-ink text-white' : 'bg-white text-ink'
+          }`;
+        });
+
+        const tagButtons = [
+          `<button type="button" data-map-tag="ALL"
+            class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-full text-[12px] font-semibold shadow-card transition ${
+              mapTagFilter === 'ALL' ? 'bg-brand text-white' : 'bg-white text-ink'
+            }">すべて</button>`,
+          ...state.tags.map((t) => {
+            const active = mapTagFilter === t.name;
+            return `
+              <button type="button" data-map-tag="${escapeHTML(t.name)}"
+                class="whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold shadow-card transition"
+                style="${active ? `background-color: ${t.color}; color: #FFFFFF;` : 'background-color: #FFFFFF; color: #2D3142;'}">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background-color: ${active ? '#FFFFFF' : t.color};"></span>
+                <span>${escapeHTML(t.name)}</span>
+              </button>
+            `;
+          }),
+        ];
+        els.mapTagFilters.innerHTML = tagButtons.join('');
+      }
+
+      function getFilteredMapEntries() {
+        return state.entries.filter((e) => {
+          if (!hasValidPlace(e)) return false;
+          if (mapTypeFilter !== 'all' && e.type !== mapTypeFilter) return false;
+          if (mapTagFilter !== 'ALL' && !(e.tags && e.tags.includes(mapTagFilter))) return false;
+          return true;
+        });
+      }
+
+      function renderMapMarkers(fitBounds = false) {
+        initMainMapIfNeeded();
+        if (!mainMap || !mainMapMarkersLayer) return;
+
+        mainMapMarkersLayer.clearLayers();
+        const entries = getFilteredMapEntries();
+        const latlngs = [];
+
+        entries.forEach((entry) => {
+          const ll = [entry.place.lat, entry.place.lng];
+          latlngs.push(ll);
+          const marker = L.marker(ll, {
+            icon: createCustomPinIcon(entry, entry.id === selectedMapEntryId),
+          });
+          marker.on('click', (ev) => {
+            L.DomEvent.stopPropagation(ev);
+            openMapPreview(entry);
+          });
+          marker.addTo(mainMapMarkersLayer);
+        });
+
+        if (fitBounds && latlngs.length > 0) {
+          if (latlngs.length === 1) {
+            mainMap.setView(latlngs[0], 15, { animate: true });
+          } else {
+            mainMap.fitBounds(L.latLngBounds(latlngs), { padding: [70, 50], maxZoom: 15 });
+          }
+        }
+      }
+
+      function openMapPreview(entry) {
+        if (!entry) return;
+        selectedMapEntryId = entry.id;
+        renderMapMarkers(false);
+
+        const primaryColor = getPrimaryTagColor(entry.tags);
+        if (entry.photo) {
+          els.mapPreviewThumb.innerHTML = `<img src="${entry.photo}" alt="" class="w-full h-full object-cover" />`;
+        } else {
+          els.mapPreviewThumb.innerHTML = `
+            <div class="w-full h-full flex items-center justify-center" style="background-color: ${hexToRgba(primaryColor, 0.16)}; color: ${primaryColor};">
+              ${entry.type === 'wish'
+                ? `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`
+                : `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path></svg>`}
+            </div>
+          `;
+        }
+
+        els.mapPreviewType.textContent = entry.type === 'wish' ? 'ウィッシュ' : 'きろく';
+        els.mapPreviewType.style.backgroundColor = hexToRgba(primaryColor, 0.14);
+        els.mapPreviewType.style.color = primaryColor;
+
+        els.mapPreviewTitle.textContent = entry.title || '';
+        els.mapPreviewPlace.innerHTML = `${pinIconSmallSVG()}<span class="truncate">${escapeHTML(entry.place.name || '登録した場所')}</span>`;
+        els.mapPreviewTags.innerHTML = (entry.tags || []).map((t) => {
+          const c = getTagColor(t);
+          return `<span class="whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-semibold" style="background-color:${hexToRgba(c, 0.14)};color:${c};">${escapeHTML(t)}</span>`;
+        }).join('');
+
+        els.btnMapPreviewGmaps.href = buildGoogleMapsUrl(entry.place);
+
+        els.mapPreviewCard.classList.add('is-open');
+        els.mapPreviewCard.setAttribute('aria-hidden', 'false');
+        els.btnFabAdd.classList.add('is-hidden-for-card');
+      }
+
+      function closeMapPreview() {
+        if (!selectedMapEntryId && !els.mapPreviewCard.classList.contains('is-open')) return;
+        selectedMapEntryId = null;
+        els.mapPreviewCard.classList.remove('is-open');
+        els.mapPreviewCard.setAttribute('aria-hidden', 'true');
+        els.btnFabAdd.classList.remove('is-hidden-for-card');
+        if (currentTab === 'map') {
+          renderMapMarkers(false);
+        }
+      }
+
+      function renderMapView(fitBounds = false) {
+        renderMapFilters();
+        renderMapMarkers(fitBounds);
+      }
+
+      /* ==================== ビュー4：タグ＆まとめ ==================== */
+      function renderNewTagPickers() {
+        els.newTagPalette.innerHTML = TAG_PALETTE.map((c) => `
+          <button type="button" data-pick-new-color="${c}"
+            style="background-color: ${c};"
+            aria-label="色を選択"
+            class="color-dot ${newTagColor === c ? 'is-selected' : ''}">
+          </button>
+        `).join('');
+
+        els.newTagShapes.innerHTML = SHAPE_KEYS.map((sk) => `
+          <button type="button" data-pick-new-shape="${sk}"
+            aria-label="シェイプを選択"
+            class="shape-pick-btn ${newTagShape === sk ? 'is-selected' : ''}">
+            <svg width="20" height="20" viewBox="0 0 120 120">
+              <path d="${SHAPE_PATHS[sk]}" fill="${hexToPastel(newTagColor, 0.52)}" />
+            </svg>
+          </button>
+        `).join('');
+      }
+
+      function renderTagsView() {
+        const recordCount = state.entries.filter((e) => e.type === 'record').length;
+        const wishTodoCount = state.entries.filter((e) => e.type === 'wish' && !e.done).length;
+        const wishDoneCount = state.entries.filter((e) => e.type === 'wish' && e.done).length;
+        const mapCount = state.entries.filter((e) => hasValidPlace(e)).length;
+
+        els.statRecords.textContent = `${recordCount}`;
+        els.statWishTodo.textContent = `${wishTodoCount}`;
+        els.statWishDone.textContent = `${wishDoneCount}`;
+        els.statMapCount.textContent = `${mapCount}`;
+        els.tagsTotalBadge.textContent = `${state.tags.length}件`;
+
+        renderNewTagPickers();
+
+        els.tagsManageList.innerHTML = state.tags.map((tag) => {
+          const count = state.entries.filter((e) => e.tags && e.tags.includes(tag.name)).length;
+          return `
+            <div class="py-3 flex items-center justify-between gap-3">
+              <button type="button" data-open-tag-edit="${escapeHTML(tag.name)}"
+                class="flex items-center gap-2.5 min-w-0 flex-1 text-left">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${tag.color};"></span>
+                <span class="w-6 h-6 flex items-center justify-center shrink-0">
+                  <svg width="22" height="22" viewBox="0 0 120 120">
+                    <path d="${SHAPE_PATHS[tag.shape] || SHAPE_PATHS.circle}" fill="${hexToPastel(tag.color, 0.55)}" />
+                  </svg>
+                </span>
+                <span class="text-[14px] font-semibold text-ink truncate">${escapeHTML(tag.name)}</span>
+              </button>
+
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-[12px] font-semibold text-muted whitespace-nowrap">${count}件</span>
+                <button type="button" data-open-tag-edit="${escapeHTML(tag.name)}" aria-label="タグを編集"
+                  class="w-7 h-7 rounded-full flex items-center justify-center text-muted hover:text-brand hover:bg-brand/10 transition">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      /* ==================== タグ編集モーダル ==================== */
+      function renderTagEditModalContent() {
+        els.tagEditName.textContent = editingTagName || '';
+        els.tagEditPreview.innerHTML = `
+          <svg width="42" height="42" viewBox="0 0 120 120">
+            <path d="${SHAPE_PATHS[editingTagShape] || SHAPE_PATHS.circle}" fill="${hexToPastel(editingTagColor, 0.55)}" />
+          </svg>
+        `;
+        els.tagEditPalette.innerHTML = TAG_PALETTE.map((c) => `
+          <button type="button" data-edit-tag-color="${c}"
+            style="background-color: ${c};"
+            aria-label="色を選択"
+            class="color-dot ${editingTagColor === c ? 'is-selected' : ''}">
+          </button>
+        `).join('');
+
+        els.tagEditShapes.innerHTML = SHAPE_KEYS.map((sk) => `
+          <button type="button" data-edit-tag-shape="${sk}"
+            aria-label="シェイプを選択"
+            class="shape-pick-btn ${editingTagShape === sk ? 'is-selected' : ''}">
+            <svg width="20" height="20" viewBox="0 0 120 120">
+              <path d="${SHAPE_PATHS[sk]}" fill="${hexToPastel(editingTagColor, 0.52)}" />
+            </svg>
+          </button>
+        `).join('');
+      }
+
+      function openTagEditModal(tagName) {
+        const tag = state.tags.find((t) => t.name === tagName);
+        if (!tag) return;
+        editingTagName = tag.name;
+        editingTagColor = tag.color;
+        editingTagShape = tag.shape || 'circle';
+        renderTagEditModalContent();
+        els.tagEditModal.classList.add('is-open');
+      }
+
+      function closeTagEditModal() {
+        els.tagEditModal.classList.remove('is-open');
+        editingTagName = null;
+      }
+
+      /* ==================== タブ切り替え＆全体描画 ==================== */
+      function renderAll() {
+        renderRecordsView();
+        renderWishlistView();
+        renderTagsView();
+        if (currentTab === 'map') {
+          renderMapView(false);
+        }
+      }
+
+      function switchTab(tab) {
+        if (isShapeNavigating) return;
+        if (currentTab === 'map' && tab !== 'map') {
+          closeMapPreview();
+        }
+        currentTab = tab;
+
+        els.viewRecords.classList.toggle('hidden', tab !== 'records');
+        els.viewWishlist.classList.toggle('hidden', tab !== 'wishlist');
+        els.viewMap.classList.toggle('hidden', tab !== 'map');
+        els.viewTags.classList.toggle('hidden', tab !== 'tags');
+
+        els.appMain.classList.toggle('is-map-mode', tab === 'map');
+        if (tab !== 'records' || recordsViewMode !== 'detail') {
+          els.appMain.classList.remove('is-inside-shape');
+        }
+
+        els.navButtons.forEach((btn) => {
+          btn.classList.toggle('is-active', btn.dataset.tab === tab);
+        });
+
+        updateHeaderAppearance();
+        // 斜め向き：きろく・マップは右上がり(0)、ウィッシュ・タグは左上がり(1)
+        const targetSlant = (tab === 'wishlist' || tab === 'tags') ? 1 : 0;
+        animateHeaderSlant(targetSlant);
+
+        const hideSearch = tab === 'tags' || tab === 'map';
+        els.btnSearchToggle.classList.toggle('is-hidden', hideSearch);
+        if (hideSearch && searchOpen) {
+          searchOpen = false;
+          els.searchBarWrap.classList.add('hidden');
+        }
+
+        els.appMain.scrollTop = 0;
+        animateNavNotch(false);
+        renderAll();
+
+        if (tab === 'map') {
+          const isFirstInit = !mainMap;
+          initMainMapIfNeeded();
+          renderMapView(isFirstInit);
+          setTimeout(() => {
+            if (mainMap) {
+              mainMap.invalidateSize();
+              if (isFirstInit) renderMapMarkers(true);
+            }
+          }, 80);
+        }
+      }
+
+      /* ==================== 詳細モーダル ==================== */
+      function openDetailModal(entry) {
+        if (!entry) return;
+        viewingEntryId = entry.id;
+        els.detailModalDate.textContent = formatDisplayDate(entry.date);
+        els.detailModalTitle.textContent = entry.title || '';
+        els.detailModalMemo.textContent = entry.memo || '';
+        els.detailModalMemo.classList.toggle('hidden', !entry.memo);
+
+        if (entry.photo) {
+          els.detailModalPhoto.src = entry.photo;
+          els.detailModalPhotoWrap.classList.remove('hidden');
+        } else {
+          els.detailModalPhoto.src = '';
+          els.detailModalPhotoWrap.classList.add('hidden');
+        }
+
+        els.detailModalTags.innerHTML = (entry.tags || []).map((t) => {
+          const c = getTagColor(t);
+          return `
+            <span class="whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
+              style="background-color: ${hexToRgba(c, 0.14)}; color: ${c};">
+              ${escapeHTML(t)}
+            </span>
+          `;
+        }).join('');
+
+        if (hasValidPlace(entry)) {
+          els.detailModalPlaceName.textContent = entry.place.name || '登録した場所';
+          els.detailModalGmapsLink.href = buildGoogleMapsUrl(entry.place);
+          els.detailModalPlaceWrap.classList.remove('hidden');
+        } else {
+          els.detailModalPlaceWrap.classList.add('hidden');
+        }
+
+        els.detailModal.classList.add('is-open');
+      }
+
+      function closeDetailModal() {
+        els.detailModal.classList.remove('is-open');
+        viewingEntryId = null;
+      }
+
+      /* ==================== 追加・編集モーダル（場所登録付き） ==================== */
+      function renderModalTypeButtons() {
+        const isRec = modalType === 'record';
+        els.typeBtnRecord.className = `whitespace-nowrap py-2 rounded-full text-[13px] font-semibold transition ${isRec ? 'bg-brand text-white' : 'text-muted'}`;
+        els.typeBtnWish.className = `whitespace-nowrap py-2 rounded-full text-[13px] font-semibold transition ${!isRec ? 'bg-brand text-white' : 'text-muted'}`;
+      }
+
+      function renderModalTagsPicker() {
+        els.modalTagsPicker.innerHTML = state.tags.map((tag) => {
+          const selected = modalSelectedTags.includes(tag.name);
+          return `
+            <button type="button" data-modal-tag="${escapeHTML(tag.name)}"
+              class="whitespace-nowrap px-3 py-1.5 rounded-full text-[12px] font-semibold transition border"
+              style="${selected
+                ? `background-color: ${tag.color}; color: #FFFFFF; border-color: ${tag.color};`
+                : `background-color: #FFFFFF; color: #2D3142; border-color: #EFECE2;`}">
+              ${escapeHTML(tag.name)}
+            </button>
+          `;
+        }).join('');
+      }
+
+      function updatePhotoPreview() {
+        if (modalPhotoDataUrl) {
+          els.photoPreviewImg.src = modalPhotoDataUrl;
+          els.photoPreviewBox.classList.remove('hidden');
+          els.btnRemovePhoto.classList.remove('hidden');
+        } else {
+          els.photoPreviewImg.src = '';
+          els.photoPreviewBox.classList.add('hidden');
+          els.btnRemovePhoto.classList.add('hidden');
+        }
+      }
+
+      function updateModalPlaceUI() {
+        if (modalPlace && typeof modalPlace.lat === 'number' && typeof modalPlace.lng === 'number') {
+          els.selectedPlaceFields.classList.remove('hidden');
+          els.btnClearPlace.classList.remove('hidden');
+          els.entryPlaceName.value = modalPlace.name || '';
+        } else {
+          els.selectedPlaceFields.classList.add('hidden');
+          els.btnClearPlace.classList.add('hidden');
+          els.entryPlaceName.value = '';
+        }
+      }
+
+      function initPickerMapIfNeeded() {
+        if (pickerMap || typeof L === 'undefined') return;
+        const center = modalPlace ? [modalPlace.lat, modalPlace.lng] : [35.685, 139.755];
+        pickerMap = L.map('picker-map', {
+          zoomControl: false,
+          attributionControl: false,
+        }).setView(center, modalPlace ? 15 : 12);
+
+        L.tileLayer(TILE_URL, { maxZoom: 19 }).addTo(pickerMap);
+
+        pickerMap.on('click', (e) => {
+          const { lat, lng } = e.latlng;
+          setPickerPin(lat, lng, els.entryPlaceName.value.trim() || els.entryTitle.value.trim() || 'ピンを立てた場所');
+        });
+      }
+
+      function setPickerPin(lat, lng, name = '') {
+        modalPlace = {
+          lat: Number(lat),
+          lng: Number(lng),
+          name: name || (modalPlace ? modalPlace.name : '') || '登録した場所',
+        };
+        updateModalPlaceUI();
+
+        if (pickerMap) {
+          const ll = [modalPlace.lat, modalPlace.lng];
+          if (pickerMarker) {
+            pickerMarker.setLatLng(ll);
+          } else {
+            pickerMarker = L.marker(ll).addTo(pickerMap);
+          }
+          pickerMap.setView(ll, Math.max(pickerMap.getZoom(), 15), { animate: true });
+        }
+      }
+
+      function openEntryModal(entry = null) {
+        pickerMapOpen = false;
+        els.pickerMapWrap.classList.add('hidden');
+        els.pickerMapToggleLabel.textContent = '地図からタップして選ぶ';
+        els.placeSearchInput.value = '';
+        els.placeSearchResults.innerHTML = '';
+        els.placeSearchResults.classList.add('hidden');
+
+        if (entry) {
+          editingEntryId = entry.id;
+          modalType = entry.type || 'record';
+          modalSelectedTags = Array.isArray(entry.tags) ? [...entry.tags] : [];
+          modalPhotoDataUrl = entry.photo || '';
+          modalPlace = hasValidPlace(entry) ? { ...entry.place } : null;
+          els.modalHeading.textContent = '編集';
+          els.entryDate.value = entry.date || getTodayISO();
+          els.entryTitle.value = entry.title || '';
+          els.entryMemo.value = entry.memo || '';
+          els.deleteEntryWrap.classList.remove('hidden');
+        } else {
+          editingEntryId = null;
+          modalType = currentTab === 'wishlist' ? 'wish' : 'record';
+          if (currentTab === 'records' && recordsViewMode === 'detail' && selectedTagFilter !== 'ALL' && selectedTagFilter !== '__UNTAGGED__') {
+            modalSelectedTags = [selectedTagFilter];
+          } else {
+            modalSelectedTags = [];
+          }
+          modalPhotoDataUrl = '';
+          modalPlace = null;
+          els.modalHeading.textContent = '新しく追加';
+          els.entryDate.value = getTodayISO();
+          els.entryTitle.value = '';
+          els.entryMemo.value = '';
+          els.deleteEntryWrap.classList.add('hidden');
+        }
+
+        if (pickerMarker && pickerMap) {
+          if (modalPlace) {
+            pickerMarker.setLatLng([modalPlace.lat, modalPlace.lng]);
+          } else {
+            pickerMap.removeLayer(pickerMarker);
+            pickerMarker = null;
+          }
+        }
+
+        els.modalInlineTag.value = '';
+        renderModalTypeButtons();
+        renderModalTagsPicker();
+        updatePhotoPreview();
+        updateModalPlaceUI();
+        els.entryModal.classList.add('is-open');
+      }
+
+      function closeEntryModal() {
+        els.entryModal.classList.remove('is-open');
+        editingEntryId = null;
+      }
+
+      /* ==================== イベント登録 ==================== */
+      els.navButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tab = btn.dataset.tab;
+          if (tab === 'records' && currentTab === 'records' && recordsViewMode === 'detail') {
+            els.btnHeaderBack.click();
+            return;
+          }
+          switchTab(tab);
+        });
+      });
+
+      els.btnSearchToggle.addEventListener('click', () => {
+        searchOpen = !searchOpen;
+        els.searchBarWrap.classList.toggle('hidden', !searchOpen);
+        if (searchOpen) {
+          els.searchInput.focus();
+        } else if (searchQuery) {
+          searchQuery = '';
+          els.searchInput.value = '';
+          els.btnClearSearch.classList.add('hidden');
+          renderAll();
+        }
+      });
+
+      els.searchInput.addEventListener('input', () => {
+        searchQuery = els.searchInput.value;
+        els.btnClearSearch.classList.toggle('hidden', !searchQuery);
+        renderAll();
+      });
+
+      els.btnClearSearch.addEventListener('click', () => {
+        searchQuery = '';
+        els.searchInput.value = '';
+        els.btnClearSearch.classList.add('hidden');
+        renderAll();
+      });
+
+      // シェイプタップ → 「もにょっ」→ 拡大して中を覗き込むトランジション
+      els.shapesCanvas.addEventListener('click', (e) => {
+        const shapeBtn = e.target.closest('[data-open-shape]');
+        if (!shapeBtn || isShapeNavigating) return;
+
+        isShapeNavigating = true;
+        const targetKey = shapeBtn.dataset.openShape;
+        const squishEl = shapeBtn.querySelector('.tag-shape-squish');
+
+        const tagObj = state.tags.find((t) => t.name === targetKey);
+        const color = targetKey === '__UNTAGGED__' ? '#7B879E' : (tagObj ? tagObj.color : '#6C82EA');
+        const shape = targetKey === '__UNTAGGED__' ? 'pebble' : (tagObj && tagObj.shape ? tagObj.shape : 'circle');
+        const rotation = targetKey === '__UNTAGGED__' ? -5 : (tagObj && typeof tagObj.rotation === 'number' ? tagObj.rotation : 0);
+        const fill = hexToPastel(color, 0.7);
+        const tint = hexToPastel(color, 0.84);
+
+        if (squishEl) {
+          squishEl.classList.remove('is-monyo', 'is-growing');
+          void squishEl.offsetWidth;
+          squishEl.classList.add('is-monyo');
+        }
+
+        setTimeout(() => {
+          const shellRect = els.appShell.getBoundingClientRect();
+          const btnRect = shapeBtn.getBoundingClientRect();
+          const relLeft = btnRect.left - shellRect.left;
+          const relTop = btnRect.top - shellRect.top;
+          const size = btnRect.width || 110;
+
+          const maxDim = Math.max(shellRect.width, shellRect.height);
+          const expandScale = Math.ceil((maxDim / size) * 2.4);
+
+          lastOpenedShapeInfo = { key: targetKey, color, shape, rotation, fill, tint, expandScale };
+
+          const portal = document.createElement('div');
+          portal.className = 'shape-portal-el';
+          portal.style.left = `${relLeft}px`;
+          portal.style.top = `${relTop}px`;
+          portal.style.width = `${size}px`;
+          portal.style.height = `${size}px`;
+          portal.style.transform = 'scale(1)';
+          portal.style.opacity = '1';
+          portal.innerHTML = `
+            <svg viewBox="0 0 120 120" style="width:100%;height:100%;overflow:visible;transform:rotate(${rotation}deg);">
+              <path d="${SHAPE_PATHS[shape] || SHAPE_PATHS.circle}" fill="${fill}" />
+            </svg>
+          `;
+          els.shapePortalLayer.innerHTML = '';
+          els.shapePortalLayer.appendChild(portal);
+
+          shapeBtn.classList.add('is-expanding');
+          els.shapesCanvas.classList.add('is-receding');
+
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              portal.style.transition = 'transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease';
+              portal.style.transform = `scale(${expandScale})`;
+            });
+          });
+
+          setTimeout(() => {
+            selectedTagFilter = targetKey;
+            recordsViewMode = 'detail';
+            els.appMain.style.setProperty('--peek-tint', tint);
+            els.appMain.classList.add('is-inside-shape');
+            els.appMain.scrollTop = 0;
+
+            renderRecordsView();
+            els.recordsDetailView.classList.remove('is-peeking-out');
+            els.recordsDetailView.classList.add('is-peeking-in');
+
+            setTimeout(() => {
+              portal.style.opacity = '0';
+              setTimeout(() => {
+                els.shapePortalLayer.innerHTML = '';
+                els.shapesCanvas.classList.remove('is-receding');
+                els.recordsDetailView.classList.remove('is-peeking-in');
+                isShapeNavigating = false;
+              }, 220);
+            }, 120);
+          }, 170);
+        }, 150);
+      });
+
+      els.btnViewAllRecords.addEventListener('click', () => {
+        if (isShapeNavigating) return;
+        lastOpenedShapeInfo = null;
+        selectedTagFilter = 'ALL';
+        recordsViewMode = 'detail';
+        els.appMain.classList.remove('is-inside-shape');
+        renderRecordsView();
+      });
+
+      // ヘッダーの「←」もどるボタン
+      els.btnHeaderBack.addEventListener('click', () => {
+        if (isShapeNavigating) return;
+
+        if (searchQuery || !lastOpenedShapeInfo) {
+          recordsViewMode = 'shapes';
+          els.appMain.classList.remove('is-inside-shape');
+          if (searchQuery) {
+            searchQuery = '';
+            els.searchInput.value = '';
+            els.btnClearSearch.classList.add('hidden');
+          }
+          renderRecordsView();
+          return;
+        }
+
+        isShapeNavigating = true;
+        const info = lastOpenedShapeInfo;
+
+        els.recordsDetailView.classList.remove('is-peeking-in');
+        els.recordsDetailView.classList.add('is-peeking-out');
+        els.headerSlantPath.setAttribute('fill', '#6C82EA');
+        updateHeaderDecoShape('circle', 0);
+
+        setTimeout(() => {
+          recordsViewMode = 'shapes';
+          els.appMain.classList.remove('is-inside-shape');
+          renderRecordsView();
+
+          const safeKey = window.CSS && CSS.escape ? CSS.escape(info.key) : info.key.replace(/"/g, '\\"');
+          const targetBtn = els.shapesCanvas.querySelector(`[data-open-shape="${safeKey}"]`);
+          if (!targetBtn) {
+            els.recordsDetailView.classList.remove('is-peeking-out');
+            lastOpenedShapeInfo = null;
+            isShapeNavigating = false;
+            return;
+          }
+
+          const shellRect = els.appShell.getBoundingClientRect();
+          const btnRect = targetBtn.getBoundingClientRect();
+          const relLeft = btnRect.left - shellRect.left;
+          const relTop = btnRect.top - shellRect.top;
+          const size = btnRect.width || 110;
+          const maxDim = Math.max(shellRect.width, shellRect.height);
+          const startScale = Math.ceil((maxDim / size) * 2.4);
+
+          targetBtn.classList.add('is-expanding');
+          els.shapesCanvas.classList.add('is-receding');
+
+          const portal = document.createElement('div');
+          portal.className = 'shape-portal-el';
+          portal.style.left = `${relLeft}px`;
+          portal.style.top = `${relTop}px`;
+          portal.style.width = `${size}px`;
+          portal.style.height = `${size}px`;
+          portal.style.transform = `scale(${startScale})`;
+          portal.style.opacity = '0.96';
+          portal.innerHTML = `
+            <svg viewBox="0 0 120 120" style="width:100%;height:100%;overflow:visible;transform:rotate(${info.rotation}deg);">
+              <path d="${SHAPE_PATHS[info.shape] || SHAPE_PATHS.circle}" fill="${info.fill}" />
+            </svg>
+          `;
+          els.shapePortalLayer.innerHTML = '';
+          els.shapePortalLayer.appendChild(portal);
+
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              portal.style.transition = 'transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease';
+              portal.style.transform = 'scale(1)';
+              els.shapesCanvas.classList.remove('is-receding');
+            });
+          });
+
+          setTimeout(() => {
+            targetBtn.classList.remove('is-expanding');
+            els.shapePortalLayer.innerHTML = '';
+            els.recordsDetailView.classList.remove('is-peeking-out');
+            lastOpenedShapeInfo = null;
+            isShapeNavigating = false;
+          }, 360);
+        }, 170);
+      });
+
+      // 記録カードタップ → 詳細モーダル
+      els.recordsList.addEventListener('click', (e) => {
+        const card = e.target.closest('[data-entry-id]');
+        if (!card) return;
+        const entry = state.entries.find((item) => item.id === card.dataset.entryId);
+        if (entry) openDetailModal(entry);
+      });
+
+      // マップフィルター＆コントロール
+      els.mapTypePills.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          mapTypeFilter = btn.dataset.mapType;
+          closeMapPreview();
+          renderMapView(true);
+        });
+      });
+
+      els.mapTagFilters.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-map-tag]');
+        if (!btn) return;
+        mapTagFilter = btn.dataset.mapTag;
+        closeMapPreview();
+        renderMapView(true);
+      });
+
+      els.btnMapLocate.addEventListener('click', () => {
+        if (!navigator.geolocation) {
+          showToast('現在地を取得できません');
+          return;
+        }
+        showToast('現在地を取得中...');
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            if (mainMap) {
+              mainMap.setView([pos.coords.latitude, pos.coords.longitude], 15, { animate: true });
+            }
+          },
+          () => {
+            showToast('現在地の取得が許可されていません');
+          },
+          { enableHighAccuracy: true, timeout: 8000 }
+        );
+      });
+
+      els.btnMapFit.addEventListener('click', () => {
+        const entries = getFilteredMapEntries();
+        if (entries.length === 0) {
+          showToast('表示するピンがありません');
+          return;
+        }
+        renderMapMarkers(true);
+      });
+
+      els.btnCloseMapPreview.addEventListener('click', closeMapPreview);
+      els.btnMapPreviewDetail.addEventListener('click', () => {
+        const entry = state.entries.find((e) => e.id === selectedMapEntryId);
+        if (entry) openDetailModal(entry);
+      });
+
+      // 詳細モーダル操作
+      els.btnCloseDetail.addEventListener('click', closeDetailModal);
+      els.detailModal.addEventListener('click', (e) => {
+        if (e.target === els.detailModal) closeDetailModal();
+      });
+      els.btnEditFromDetail.addEventListener('click', () => {
+        const entry = state.entries.find((item) => item.id === viewingEntryId);
+        closeDetailModal();
+        if (entry) openEntryModal(entry);
+      });
+      els.btnDeleteFromDetail.addEventListener('click', async () => {
+        if (!viewingEntryId) return;
+        const delId = viewingEntryId;
+        state.entries = state.entries.filter((e) => e.id !== delId);
+        if (selectedMapEntryId === delId) closeMapPreview();
+        await saveState(state);
+        closeDetailModal();
+        renderAll();
+        showToast('削除しました');
+      });
+
+      // ウィッシュリスト操作
+      els.segWishTodo.addEventListener('click', () => {
+        wishFilter = 'todo';
+        renderWishlistView();
+      });
+      els.segWishDone.addEventListener('click', () => {
+        wishFilter = 'done';
+        renderWishlistView();
+      });
+      els.wishlistList.addEventListener('click', async (e) => {
+        const toggleBtn = e.target.closest('[data-toggle-wish]');
+        if (toggleBtn) {
+          e.stopPropagation();
+          const entry = state.entries.find((item) => item.id === toggleBtn.dataset.toggleWish);
+          if (entry) {
+            entry.done = !entry.done;
+            await saveState(state);
+            renderWishlistView();
+            showToast(entry.done ? 'かなったに移動しました' : 'これからに戻しました');
+          }
+          return;
+        }
+        const card = e.target.closest('[data-entry-id]');
+        if (!card) return;
+        const entry = state.entries.find((item) => item.id === card.dataset.entryId);
+        if (entry) openDetailModal(entry);
+      });
+
+      // タグ追加カラー＆シェイプ選択
+      els.newTagPalette.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pick-new-color]');
+        if (!btn) return;
+        newTagColor = btn.dataset.pickNewColor;
+        renderNewTagPickers();
+      });
+      els.newTagShapes.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pick-new-shape]');
+        if (!btn) return;
+        newTagShape = btn.dataset.pickNewShape;
+        renderNewTagPickers();
+      });
+
+      els.btnAddTag.addEventListener('click', async () => {
+        const name = els.inputNewTag.value.trim();
+        if (!name) {
+          showToast('タグ名を入力してください');
+          return;
+        }
+        if (state.tags.some((t) => t.name === name)) {
+          showToast('同じタグがすでにあります');
+          return;
+        }
+        state.tags.push({
+          name,
+          color: newTagColor,
+          shape: newTagShape,
+          rotation: randomRotation(),
+        });
+        els.inputNewTag.value = '';
+        await saveState(state);
+        renderAll();
+        showToast('タグを追加しました');
+      });
+
+      // 登録済みタグ → 編集モーダルを開く
+      els.tagsManageList.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-open-tag-edit]');
+        if (!btn) return;
+        openTagEditModal(btn.dataset.openTagEdit);
+      });
+
+      els.btnCloseTagEdit.addEventListener('click', closeTagEditModal);
+      els.tagEditModal.addEventListener('click', (e) => {
+        if (e.target === els.tagEditModal) closeTagEditModal();
+      });
+      els.tagEditPalette.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-edit-tag-color]');
+        if (!btn) return;
+        editingTagColor = btn.dataset.editTagColor;
+        renderTagEditModalContent();
+      });
+      els.tagEditShapes.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-edit-tag-shape]');
+        if (!btn) return;
+        editingTagShape = btn.dataset.editTagShape;
+        renderTagEditModalContent();
+      });
+      els.btnSaveTagEdit.addEventListener('click', async () => {
+        const target = state.tags.find((t) => t.name === editingTagName);
+        if (target) {
+          target.color = editingTagColor;
+          target.shape = editingTagShape;
+          await saveState(state);
+          renderAll();
+          showToast('タグを更新しました');
+        }
+        closeTagEditModal();
+      });
+      els.btnDeleteTagModal.addEventListener('click', async () => {
+        if (!editingTagName) return;
+        const delName = editingTagName;
+        state.tags = state.tags.filter((t) => t.name !== delName);
+        state.entries.forEach((entry) => {
+          if (entry.tags) entry.tags = entry.tags.filter((t) => t !== delName);
+        });
+        if (mapTagFilter === delName) mapTagFilter = 'ALL';
+        await saveState(state);
+        closeTagEditModal();
+        renderAll();
+        showToast('タグを削除しました');
+      });
+
+      // FAB＆追加編集モーダル
+      els.btnFabAdd.addEventListener('click', () => openEntryModal(null));
+      els.btnCloseModal.addEventListener('click', closeEntryModal);
+      els.entryModal.addEventListener('click', (e) => {
+        if (e.target === els.entryModal) closeEntryModal();
+      });
+
+      els.typeBtnRecord.addEventListener('click', () => {
+        modalType = 'record';
+        renderModalTypeButtons();
+      });
+      els.typeBtnWish.addEventListener('click', () => {
+        modalType = 'wish';
+        renderModalTypeButtons();
+      });
+
+      els.btnPickPhoto.addEventListener('click', () => els.entryPhotoInput.click());
+      els.entryPhotoInput.addEventListener('change', async () => {
+        const file = els.entryPhotoInput.files && els.entryPhotoInput.files[0];
+        if (!file) return;
+        try {
+          modalPhotoDataUrl = await compressImageFile(file);
+          updatePhotoPreview();
+        } catch {
+          showToast('写真の読み込みに失敗しました');
+        }
+        els.entryPhotoInput.value = '';
+      });
+      els.btnRemovePhoto.addEventListener('click', () => {
+        modalPhotoDataUrl = '';
+        updatePhotoPreview();
+      });
+
+      // 場所検索（Nominatim API）
+      async function searchPlaceNominatim() {
+        const q = els.placeSearchInput.value.trim();
+        if (!q) return;
+        els.btnPlaceSearch.disabled = true;
+        els.btnPlaceSearch.textContent = '...';
+        try {
+          const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=ja&q=${encodeURIComponent(q)}`;
+          const res = await fetch(url);
+          const list = await res.json();
+          if (!Array.isArray(list) || list.length === 0) {
+            els.placeSearchResults.innerHTML = `<p class="p-3 text-[12px] text-muted text-center">見つかりませんでした。地図タップでも登録できます</p>`;
+            els.placeSearchResults.classList.remove('hidden');
+          } else {
+            els.placeSearchResults.innerHTML = list.map((item) => {
+              const shortName = (item.display_name || '').split(',')[0] || q;
+              return `
+                <button type="button"
+                  data-pick-nominatim="1"
+                  data-lat="${escapeHTML(item.lat)}"
+                  data-lng="${escapeHTML(item.lon)}"
+                  data-name="${escapeHTML(shortName)}"
+                  class="w-full text-left px-3.5 py-2.5 hover:bg-white transition block">
+                  <p class="text-[12px] font-bold text-ink truncate">${escapeHTML(shortName)}</p>
+                  <p class="text-[10px] text-muted truncate mt-0.5">${escapeHTML(item.display_name || '')}</p>
+                </button>
+              `;
+            }).join('');
+            els.placeSearchResults.classList.remove('hidden');
+          }
+        } catch {
+          showToast('場所の検索に失敗しました');
+        } finally {
+          els.btnPlaceSearch.disabled = false;
+          els.btnPlaceSearch.textContent = '検索';
+        }
+      }
+
+      els.btnPlaceSearch.addEventListener('click', searchPlaceNominatim);
+      els.placeSearchInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          searchPlaceNominatim();
+        }
+      });
+
+      els.placeSearchResults.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pick-nominatim]');
+        if (!btn) return;
+        const lat = parseFloat(btn.dataset.lat);
+        const lng = parseFloat(btn.dataset.lng);
+        const name = btn.dataset.name;
+        if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+          setPickerPin(lat, lng, name);
+          els.placeSearchResults.classList.add('hidden');
+          showToast('場所をセットしました');
+        }
+      });
+
+      els.btnTogglePickerMap.addEventListener('click', () => {
+        pickerMapOpen = !pickerMapOpen;
+        els.pickerMapWrap.classList.toggle('hidden', !pickerMapOpen);
+        els.pickerMapToggleLabel.textContent = pickerMapOpen ? '地図をとじる' : '地図からタップして選ぶ';
+        if (pickerMapOpen) {
+          initPickerMapIfNeeded();
+          setTimeout(() => {
+            if (pickerMap) {
+              pickerMap.invalidateSize();
+              if (modalPlace) {
+                setPickerPin(modalPlace.lat, modalPlace.lng, modalPlace.name);
+              }
+            }
+          }, 80);
+        }
+      });
+
+      els.btnClearPlace.addEventListener('click', () => {
+        modalPlace = null;
+        if (pickerMarker && pickerMap) {
+          pickerMap.removeLayer(pickerMarker);
+          pickerMarker = null;
+        }
+        updateModalPlaceUI();
+      });
+
+      els.modalTagsPicker.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-modal-tag]');
+        if (!btn) return;
+        const tagName = btn.dataset.modalTag;
+        if (modalSelectedTags.includes(tagName)) {
+          modalSelectedTags = modalSelectedTags.filter((t) => t !== tagName);
+        } else {
+          modalSelectedTags.push(tagName);
+        }
+        renderModalTagsPicker();
+      });
+
+      els.btnModalAddTag.addEventListener('click', async () => {
+        const name = els.modalInlineTag.value.trim();
+        if (!name) return;
+        if (!state.tags.some((t) => t.name === name)) {
+          state.tags.push({
+            name,
+            color: TAG_PALETTE[state.tags.length % TAG_PALETTE.length],
+            shape: randomShapeKey(),
+            rotation: randomRotation(),
+          });
+          await saveState(state);
+        }
+        if (!modalSelectedTags.includes(name)) {
+          modalSelectedTags.push(name);
+        }
+        els.modalInlineTag.value = '';
+        renderModalTagsPicker();
+      });
+
+      els.btnSaveEntry.addEventListener('click', async () => {
+        const title = els.entryTitle.value.trim();
+        if (!title) {
+          showToast('タイトルを入力してください');
+          els.entryTitle.focus();
+          return;
+        }
+
+        let placePayload = null;
+        if (modalPlace && typeof modalPlace.lat === 'number' && typeof modalPlace.lng === 'number') {
+          placePayload = {
+            lat: modalPlace.lat,
+            lng: modalPlace.lng,
+            name: els.entryPlaceName.value.trim() || modalPlace.name || title,
+          };
+        }
+
+        const payload = {
+          type: modalType,
+          date: els.entryDate.value || getTodayISO(),
+          title,
+          memo: els.entryMemo.value.trim(),
+          tags: [...modalSelectedTags],
+          photo: modalPhotoDataUrl,
+          place: placePayload,
+        };
+
+        if (editingEntryId) {
+          const target = state.entries.find((e) => e.id === editingEntryId);
+          if (target) Object.assign(target, payload);
+          showToast('更新しました');
+        } else {
+          state.entries.unshift({
+            id: `entry-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            ...payload,
+            done: false,
+            createdAt: Date.now(),
+          });
+          if (payload.type === 'record') {
+            recentlyGrownTags = payload.tags.length > 0 ? [...payload.tags] : ['__UNTAGGED__'];
+          }
+          showToast('保存しました');
+        }
+
+        await saveState(state);
+        closeEntryModal();
+        renderAll();
+      });
+
+      els.btnDeleteEntry.addEventListener('click', async () => {
+        if (!editingEntryId) return;
+        const delId = editingEntryId;
+        state.entries = state.entries.filter((e) => e.id !== delId);
+        if (selectedMapEntryId === delId) closeMapPreview();
+        await saveState(state);
+        closeEntryModal();
+        renderAll();
+        showToast('削除しました');
+      });
+
+      // リサイズ時のノッチ＆シェイプ＆マップ再計算
+      if ('ResizeObserver' in window) {
+        const ro = new ResizeObserver(() => {
+          animateNavNotch(true);
+          if (currentTab === 'records' && recordsViewMode === 'shapes') {
+            renderShapesHome();
+          }
+          if (currentTab === 'map' && mainMap) {
+            mainMap.invalidateSize();
+          }
+        });
+        ro.observe(els.bottomNav);
+      }
+      window.addEventListener('resize', () => {
+        animateNavNotch(true);
+        if (currentTab === 'records' && recordsViewMode === 'shapes') {
+          renderShapesHome();
+        }
+        if (currentTab === 'map' && mainMap) {
+          mainMap.invalidateSize();
+        }
+      });
+
+      /* ==================== 初期化 ==================== */
+      async function init() {
+        try {
+          const saved = await loadState();
+          state = normalizeState(saved);
+          if (!saved) {
+            await saveState(state);
+          }
+        } catch {
+          state = createInitialState();
+        }
+        renderAll();
+        requestAnimationFrame(() => {
+          animateNavNotch(true);
+          if (currentTab === 'records' && recordsViewMode === 'shapes') {
+            renderShapesHome();
+          }
+        });
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
