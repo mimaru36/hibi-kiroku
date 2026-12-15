@@ -4,17 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>日々のきろく - 雑多記録＆ウィッシュリスト＆マップ</title>
-  <!-- PWA / ホーム画面追加用メタタグ -->
+  <!-- PWA / ホーム画面追加用メタタグ（外部画像なしで動作する自己完結型アイコン） -->
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#6C82EA" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="日々のきろく" />
-  <link rel="icon" href="./icon.png" type="image/png" />
-  <link rel="icon" href="./icon.jpg" type="image/jpeg" />
-  <link rel="apple-touch-icon" href="./icon.png" />
-  <link rel="apple-touch-icon" href="./icon.jpg" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23FDFBF4'/%3E%3Ccircle cx='185' cy='180' r='74' fill='%23FF5E7E'/%3E%3Ccircle cx='235' cy='155' r='52' fill='%23FF5E7E'/%3E%3Cpolygon points='355,115 435,235 285,235' fill='%23F5B700'/%3E%3Crect x='115' y='265' width='135' height='135' rx='54' fill='%2318B69B'/%3E%3Ccircle cx='335' cy='335' r='76' fill='%23FF8C42'/%3E%3Crect x='156' y='192' width='200' height='142' rx='34' fill='%236C82EA'/%3E%3Crect x='212' y='168' width='88' height='36' rx='16' fill='%236C82EA'/%3E%3Ccircle cx='256' cy='263' r='48' fill='%23FDFBF4'/%3E%3Ccircle cx='256' cy='263' r='31' fill='%233A467A'/%3E%3Cpolygon points='192,216 197,228 209,233 197,238 192,250 187,238 175,233 187,228' fill='%23F5B700'/%3E%3C/svg%3E" />
+  <link id="apple-touch-icon-link" rel="apple-touch-icon" href="./icon.png" />
   <!-- Google Fonts（丸ゴシック・ぽってり丸・すっきり） -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -819,6 +817,18 @@
         <div class="bg-white rounded-[24px] p-4 shadow-card space-y-2.5">
           <h2 class="text-[14px] font-bold text-ink">フォント</h2>
           <div id="font-picker-list" class="grid grid-cols-3 gap-2"></div>
+        </div>
+
+        <!-- アプリインストール案内 -->
+        <div class="bg-white rounded-[24px] p-4 shadow-card flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <h2 class="text-[14px] font-bold text-ink">アプリとして使う</h2>
+            <p id="pwa-install-desc" class="text-[11px] text-muted mt-0.5 leading-relaxed">ホーム画面に追加すると全画面で開けます</p>
+          </div>
+          <button id="btn-pwa-install" type="button"
+            class="px-4 py-2.5 rounded-full bg-brand text-white text-[12px] font-bold whitespace-nowrap shrink-0 active:scale-95 transition">
+            インストール
+          </button>
         </div>
       </section>
 
@@ -3141,9 +3151,110 @@
     })();
   </script>
   <script>
+    // 1. iOSホーム画面追加用アイコンをCanvasで自動生成（外部画像ファイル不要）
+    (function generateAppIcon() {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        ctx.fillStyle = '#FDFBF4';
+        ctx.fillRect(0, 0, 512, 512);
+
+        // 背景のカラフルシェイプ
+        ctx.fillStyle = '#FF5E7E';
+        ctx.beginPath();
+        ctx.arc(185, 180, 74, 0, Math.PI * 2);
+        ctx.arc(235, 155, 52, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#F5B700';
+        ctx.beginPath();
+        ctx.moveTo(355, 115);
+        ctx.lineTo(435, 235);
+        ctx.lineTo(285, 235);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#18B69B';
+        ctx.beginPath();
+        ctx.roundRect(115, 265, 135, 135, 54);
+        ctx.fill();
+
+        ctx.fillStyle = '#FF8C42';
+        ctx.beginPath();
+        ctx.arc(335, 335, 76, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 中央のカメラ本体
+        ctx.fillStyle = '#6C82EA';
+        ctx.beginPath();
+        ctx.roundRect(212, 168, 88, 36, 16);
+        ctx.roundRect(156, 192, 200, 142, 34);
+        ctx.fill();
+
+        // レンズ
+        ctx.fillStyle = '#FDFBF4';
+        ctx.beginPath();
+        ctx.arc(256, 263, 48, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#3A467A';
+        ctx.beginPath();
+        ctx.arc(256, 263, 31, 0, Math.PI * 2);
+        ctx.fill();
+
+        const dataUrl = canvas.toDataURL('image/png');
+        const appleLink = document.getElementById('apple-touch-icon-link');
+        if (appleLink) appleLink.href = dataUrl;
+      } catch (e) {}
+    })();
+
+    // 2. Service Worker 登録
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    // 3. Chrome インストールプロンプト制御
+    let deferredInstallPrompt = null;
+    const installBtn = document.getElementById('btn-pwa-install');
+    const installDesc = document.getElementById('pwa-install-desc');
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (installDesc) {
+        installDesc.textContent = 'タップしてホーム画面にインストールできます';
+      }
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      if (installBtn) {
+        installBtn.textContent = 'インストール済み';
+        installBtn.disabled = true;
+        installBtn.classList.add('opacity-50');
+      }
+    });
+
+    if (installBtn) {
+      installBtn.addEventListener('click', async () => {
+        if (deferredInstallPrompt) {
+          deferredInstallPrompt.prompt();
+          await deferredInstallPrompt.userChoice;
+          deferredInstallPrompt = null;
+          return;
+        }
+        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+        if (isStandalone) {
+          installDesc.textContent = 'すでにアプリとして起動しています！';
+          return;
+        }
+        installDesc.textContent = 'ブラウザ右上の「⋮」メニューから「ホーム画面に追加」または「アプリをインストール」をえらんでください';
       });
     }
   </script>
