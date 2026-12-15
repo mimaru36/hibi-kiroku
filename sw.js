@@ -1,5 +1,5 @@
-const CACHE_NAME = 'hibi-kiroku-cache-v1';
-const CORE_ASSETS = ['./', './index.html', './manifest.json'];
+const CACHE_NAME = 'hibi-kiroku-cache-v2';
+const CORE_ASSETS = ['./', './index.html', './manifest.json', './icon.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
