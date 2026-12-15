@@ -379,6 +379,11 @@
       background: #F4F2EA;
     }
 
+    #main-leaflet-map .leaflet-tile-pane,
+    #picker-leaflet-map .leaflet-tile-pane {
+      filter: saturate(0.84) brightness(1.03) contrast(0.95);
+    }
+
     .leaflet-control-attribution {
       font-size: 9px !important;
       background: rgba(255, 255, 255, 0.72) !important;
@@ -2160,9 +2165,8 @@
           attributionControl: true,
         }).setView([35.6762, 139.6503], 11);
 
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-          attribution: '&copy; OpenStreetMap &copy; CARTO',
-          subdomains: 'abcd',
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap contributors',
           maxZoom: 19,
         }).addTo(mainMap);
 
@@ -2541,8 +2545,7 @@
             attributionControl: false,
           }).setView([35.6762, 139.6503], 12);
 
-          L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-            subdomains: 'abcd',
+          L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
           }).addTo(pickerMap);
 
